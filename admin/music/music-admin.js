@@ -2,6 +2,11 @@
 // Real-Time Direct Cloudflare R2 S3-Compatible Multipart Uploads & Audio Governance
 
 import { MusicApi } from "/js/music/music-api.js";
+import {
+  loadAdminAnalyticsDashboard,
+  loadAdminSongRequests,
+  openIndividualSongAnalyticsModal,
+} from "/admin/music/admin-analytics.js";
 
 // State
 let adminToken = "";
@@ -125,6 +130,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       if (targetTab === "songs") loadSongsList();
+      if (targetTab === "analytics") loadAnalyticsView();
+      if (targetTab === "requests") loadRequestsView();
       if (targetTab === "playlists") loadPlaylistsList();
       if (targetTab === "storage") loadStorageStats();
     });
@@ -132,6 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupUploadHandlers();
   setupSongListHandlers();
+  setupAnalyticsAndRequestHandlers();
   setupPlaylistHandlers();
   setupModals();
 });
@@ -153,9 +161,10 @@ async function verifyAndInitAdmin() {
 function renderOverview(data) {
   document.getElementById("stat-total-songs").textContent = data.totalSongs || 0;
   document.getElementById("stat-storage-used").textContent = formatSize(data.totalStorageBytes);
-  document.getElementById("stat-public-songs").textContent = data.publicSongs || 0;
-  document.getElementById("stat-private-songs").textContent = data.privateSongs || 0;
-  document.getElementById("stat-total-playlists").textContent = data.totalPlaylists || 0;
+  document.getElementById("stat-total-plays").textContent = (data.totalPlays || 0).toLocaleString();
+  document.getElementById("stat-total-likes").textContent = (data.totalLikes || 0).toLocaleString();
+  document.getElementById("stat-total-playlists").textContent = `${data.totalPlaylists || 0} / ${data.totalFolders || 0}`;
+  document.getElementById("stat-pending-requests").textContent = data.pendingRequestsCount || 0;
 }
 
 // ===========================================================================
@@ -223,6 +232,7 @@ function handleSelectedFiles(files) {
       album: "",
       genre: "General",
       visibility: "public",
+      allowDownload: true,
       coverFile: null,
       controller: new AbortController(),
       status: "staged", // staged | uploading | done | error
@@ -305,6 +315,19 @@ function renderUploadQueue() {
         </div>
       </div>
 
+      <div class="form-grid-2" style="margin-top: 4px; align-items: center;">
+        <div class="form-group" style="margin-bottom: 8px;">
+          <label>Genre:</label>
+          <input type="text" class="form-input item-genre" value="${escapeHtml(item.genre || "General")}" />
+        </div>
+        <div class="form-group" style="margin-bottom: 8px;">
+          <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 18px;">
+            <input type="checkbox" class="item-allow-dl" ${item.allowDownload !== false ? "checked" : ""} />
+            <span>Allow visitor download</span>
+          </label>
+        </div>
+      </div>
+
       <!-- Real-time Progress Bar & Stats -->
       <div class="upload-progress-outer" id="progress-bar-outer-${item.id}" style="${item.status === "uploading" ? "display: block;" : "display: none;"}">
         <div class="upload-progress-inner" id="progress-bar-inner-${item.id}" style="width: ${percent}%;"></div>
@@ -336,6 +359,12 @@ function renderUploadQueue() {
     });
     itemEl.querySelector(".item-visibility").addEventListener("change", (e) => {
       item.visibility = e.target.value;
+    });
+    itemEl.querySelector(".item-genre")?.addEventListener("input", (e) => {
+      item.genre = e.target.value;
+    });
+    itemEl.querySelector(".item-allow-dl")?.addEventListener("change", (e) => {
+      item.allowDownload = e.target.checked;
     });
 
     itemEl.querySelector(".btn-upload-item").addEventListener("click", () => {
@@ -520,6 +549,7 @@ async function uploadMultipartFile(item) {
       album: item.album,
       genre: item.genre,
       visibility: item.visibility,
+      allowDownload: item.allowDownload !== false,
       clientDuration: item.clientDuration,
       coverKey,
     });
@@ -559,6 +589,7 @@ function setupSongListHandlers() {
   const searchInput = document.getElementById("admin-song-search");
   const visFilter = document.getElementById("admin-visibility-filter");
   const genreFilter = document.getElementById("admin-genre-filter");
+  const sortFilter = document.getElementById("admin-song-sort");
   const refreshBtn = document.getElementById("admin-refresh-songs-btn");
   const closePreviewBtn = document.getElementById("close-preview-btn");
   const previewAudio = document.getElementById("admin-preview-audio");
@@ -568,6 +599,7 @@ function setupSongListHandlers() {
   searchInput.addEventListener("input", debounce(() => loadSongsList(), 300));
   visFilter.addEventListener("change", () => loadSongsList());
   genreFilter.addEventListener("change", () => loadSongsList());
+  sortFilter?.addEventListener("change", () => loadSongsList());
 
   closePreviewBtn.addEventListener("click", () => {
     previewAudio.pause();
@@ -582,6 +614,8 @@ async function loadSongsList() {
   const visFilter = document.getElementById("admin-visibility-filter");
   const genreFilter = document.getElementById("admin-genre-filter");
 
+  const sortFilter = document.getElementById("admin-song-sort");
+
   listContainer.innerHTML = `<p class="meta" style="padding: 20px; text-align: center;">Loading tracks...</p>`;
 
   try {
@@ -589,6 +623,7 @@ async function loadSongsList() {
       search: searchInput.value.trim(),
       visibility: visFilter.value,
       genre: genreFilter.value,
+      sort: sortFilter?.value || "newest",
       limit: 100,
     });
 
@@ -643,18 +678,23 @@ function renderAdminSongs(songs) {
           ${song.genre || "General"} &bull; 
           ${formatDuration(song.duration)} &bull; 
           ${(song.format || "mp3").toUpperCase()} &bull; 
-          ${formatSize(song.fileSize)}
+          ${formatSize(song.fileSize)} &bull;
+          ▶ ${song.playCount || 0} plays &bull; ❤️ ${song.likeCount || 0} &bull; ⬇ ${song.downloadCount || 0}
         </div>
       </div>
 
-      <div style="flex-shrink: 0;">
+      <div style="flex-shrink: 0; display: flex; gap: 6px; flex-wrap: wrap;">
         <button type="button" class="admin-badge ${isPublic ? "public" : "private"} btn-toggle-vis" style="cursor: pointer; border: none;" title="Click to toggle visibility">
           ${song.visibility}
+        </button>
+        <button type="button" class="admin-badge ${song.allowDownload !== false ? "public" : "private"} btn-toggle-dl" style="cursor: pointer; border: none;" title="Click to toggle public download permission">
+          ${song.allowDownload !== false ? "⬇ DL ON" : "🔒 DL OFF"}
         </button>
       </div>
 
       <div class="admin-actions-col">
         <button type="button" class="btn-secondary btn-preview-song" style="padding: 4px 8px; font-size: 0.8rem;" title="Listen Preview">▶ Preview</button>
+        <button type="button" class="btn-secondary btn-stats-song" style="padding: 4px 8px; font-size: 0.8rem;" title="View Detailed Analytics">📈 Stats</button>
         <button type="button" class="btn-secondary btn-edit-song" style="padding: 4px 8px; font-size: 0.8rem;" title="Edit Metadata">✎ Edit</button>
         <button type="button" class="btn-secondary btn-cover-song" style="padding: 4px 8px; font-size: 0.8rem;" title="Change Artwork">🖼 Cover</button>
         <button type="button" class="btn-danger btn-delete-song" style="padding: 4px 8px; font-size: 0.8rem;" title="Delete Audio Track">&times; Delete</button>
@@ -682,6 +722,22 @@ function renderAdminSongs(songs) {
       } catch (err) {
         alert("Failed to change visibility: " + err.message);
       }
+    });
+
+    // Toggle Download Permission
+    row.querySelector(".btn-toggle-dl").addEventListener("click", async () => {
+      const nextDl = song.allowDownload === false;
+      try {
+        await MusicApi.updateSong(adminToken, song._id || song.id, { allowDownload: nextDl });
+        loadSongsList();
+      } catch (err) {
+        alert("Failed to update download permission: " + err.message);
+      }
+    });
+
+    // Individual Song Analytics
+    row.querySelector(".btn-stats-song").addEventListener("click", () => {
+      openIndividualSongAnalyticsModal(adminToken, song._id || song.id);
     });
 
     // Edit
@@ -868,6 +924,7 @@ function setupModals() {
     const album = document.getElementById("edit-song-album").value.trim();
     const genre = document.getElementById("edit-song-genre").value.trim();
     const visibility = document.getElementById("edit-song-visibility").value;
+    const allowDownload = document.getElementById("edit-song-allow-download").checked;
     const tags = document.getElementById("edit-song-tags").value;
     const description = document.getElementById("edit-song-desc").value.trim();
 
@@ -878,6 +935,7 @@ function setupModals() {
         album,
         genre,
         visibility,
+        allowDownload,
         tags,
         description,
       });
@@ -1009,10 +1067,44 @@ function openEditModal(song) {
   document.getElementById("edit-song-album").value = song.album || "";
   document.getElementById("edit-song-genre").value = song.genre || "General";
   document.getElementById("edit-song-visibility").value = song.visibility || "public";
+  document.getElementById("edit-song-allow-download").checked = song.allowDownload !== false;
   document.getElementById("edit-song-tags").value = Array.isArray(song.tags) ? song.tags.join(", ") : "";
   document.getElementById("edit-song-desc").value = song.description || "";
 
   document.getElementById("edit-song-modal").style.display = "flex";
+}
+
+function setupAnalyticsAndRequestHandlers() {
+  const anRange = document.getElementById("an-range");
+  const anGran = document.getElementById("an-granularity");
+  const customDates = document.getElementById("an-custom-dates");
+  const anRefresh = document.getElementById("an-refresh-btn");
+
+  anRange?.addEventListener("change", () => {
+    if (customDates) customDates.style.display = anRange.value === "custom" ? "flex" : "none";
+    loadAnalyticsView();
+  });
+  anGran?.addEventListener("change", () => loadAnalyticsView());
+  anRefresh?.addEventListener("click", () => loadAnalyticsView());
+
+  document.getElementById("sa-modal-close")?.addEventListener("click", () => {
+    document.getElementById("song-analytics-modal").style.display = "none";
+  });
+
+  document.getElementById("req-admin-search")?.addEventListener("input", debounce(() => loadRequestsView(), 300));
+  document.getElementById("req-admin-status")?.addEventListener("change", () => loadRequestsView());
+  document.getElementById("req-admin-sort")?.addEventListener("change", () => loadRequestsView());
+  document.getElementById("req-admin-refresh")?.addEventListener("click", () => loadRequestsView());
+}
+
+function loadAnalyticsView() {
+  loadAdminAnalyticsDashboard(adminToken, (songId) => {
+    openIndividualSongAnalyticsModal(adminToken, songId);
+  });
+}
+
+function loadRequestsView() {
+  loadAdminSongRequests(adminToken);
 }
 
 function openCoverModal(song) {

@@ -1,11 +1,11 @@
 // Public Music Page Logic for Ruhban Abdullah Portfolio
 
-import { MusicApi } from "/js/music/music-api.js";
-import { AudioEngine } from "/js/music/audio-engine.js";
-import { QueueManager } from "/js/music/queue.js";
-import { PlaylistManager } from "/js/music/playlists.js";
-import { PlayerUI, formatTime } from "/js/music/player-ui.js";
-import { PageNavigator } from "/js/music/page-navigator.js";
+import { MusicApi } from "/music/v1/lib/music-api.js";
+import { AudioEngine } from "/music/v1/lib/audio-engine.js";
+import { QueueManager } from "/music/v1/lib/queue.js";
+import { PlaylistManager } from "/music/v1/lib/playlists.js";
+import { PlayerUI, formatTime } from "/music/v1/lib/player-ui.js";
+import { PageNavigator } from "/music/v1/lib/page-navigator.js";
 
 // Global instances
 let engine;

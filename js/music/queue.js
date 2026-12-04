@@ -1,10 +1,10 @@
-// Queue Manager for Ruhban Abdullah Music Player
-// Manages playback queue, track sequencing, shuffle, repeat, and persistence
+// Queue Manager for Ruhban Abdullah Music Platform
+// Manages queue sequencing, bulk additions, drag reorder, shuffle, repeat, and local + server persistence
 
 export class QueueManager {
   constructor() {
     this.queue = [];
-    this.originalQueue = []; // preserves original order when shuffle is active
+    this.originalQueue = [];
     this.currentIndex = -1;
     this.isShuffle = false;
     this.repeatMode = "off"; // "off" | "all" | "one"
@@ -14,9 +14,7 @@ export class QueueManager {
   }
 
   on(event, callback) {
-    if (!this.listeners.has(event)) {
-      this.listeners.set(event, []);
-    }
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
     this.listeners.get(event).push(callback);
     return () => this.off(event, callback);
   }
@@ -24,7 +22,10 @@ export class QueueManager {
   off(event, callback) {
     const arr = this.listeners.get(event);
     if (!arr) return;
-    this.listeners.set(event, arr.filter((cb) => cb !== callback));
+    this.listeners.set(
+      event,
+      arr.filter((cb) => cb !== callback)
+    );
   }
 
   _emit(event, data) {
@@ -51,16 +52,19 @@ export class QueueManager {
     return this.queue.slice(this.currentIndex + 1);
   }
 
-  /**
-   * Replace queue with a new song list and set current song
-   */
-  setQueue(songs, startIndex = 0) {
+  setQueue(songs, startIndex = 0, options = {}) {
     this.queue = Array.isArray(songs) ? [...songs] : [];
     this.originalQueue = [...this.queue];
-    this.currentIndex = Math.max(0, Math.min(this.queue.length - 1, startIndex));
+    this.currentIndex =
+      this.queue.length > 0 ? Math.max(0, Math.min(this.queue.length - 1, startIndex)) : -1;
 
-    if (this.isShuffle) {
-      this._applyShuffle();
+    if (options.shuffle !== undefined) {
+      this.isShuffle = Boolean(options.shuffle);
+      this._emit("shufflechanged", this.isShuffle);
+    }
+
+    if (this.isShuffle && this.queue.length > 1) {
+      this._applyShuffle(options.shuffleAll === true);
     }
 
     this._save();
@@ -71,9 +75,6 @@ export class QueueManager {
     });
   }
 
-  /**
-   * Add song to play next (immediately after current song)
-   */
   addNext(song) {
     if (!song) return;
     if (this.currentIndex >= 0 && this.currentIndex < this.queue.length) {
@@ -92,14 +93,14 @@ export class QueueManager {
     });
   }
 
-  /**
-   * Append song to end of queue
-   */
-  addToQueue(song) {
-    if (!song) return;
-    this.queue.push(song);
-    this.originalQueue.push(song);
-    if (this.currentIndex === -1) {
+  addManyNext(songs) {
+    if (!Array.isArray(songs) || songs.length === 0) return;
+    if (this.currentIndex >= 0 && this.currentIndex < this.queue.length) {
+      this.queue.splice(this.currentIndex + 1, 0, ...songs);
+      this.originalQueue.push(...songs);
+    } else {
+      this.queue.push(...songs);
+      this.originalQueue.push(...songs);
       this.currentIndex = 0;
     }
     this._save();
@@ -110,9 +111,32 @@ export class QueueManager {
     });
   }
 
-  /**
-   * Remove song at specific index
-   */
+  addToQueue(song) {
+    if (!song) return;
+    this.queue.push(song);
+    this.originalQueue.push(song);
+    if (this.currentIndex === -1) this.currentIndex = 0;
+    this._save();
+    this._emit("queuechanged", {
+      queue: this.queue,
+      currentIndex: this.currentIndex,
+      currentSong: this.getCurrentSong(),
+    });
+  }
+
+  addManyToQueue(songs) {
+    if (!Array.isArray(songs) || songs.length === 0) return;
+    this.queue.push(...songs);
+    this.originalQueue.push(...songs);
+    if (this.currentIndex === -1 && this.queue.length > 0) this.currentIndex = 0;
+    this._save();
+    this._emit("queuechanged", {
+      queue: this.queue,
+      currentIndex: this.currentIndex,
+      currentSong: this.getCurrentSong(),
+    });
+  }
+
   removeAt(index) {
     if (index < 0 || index >= this.queue.length) return;
     const isCurrent = index === this.currentIndex;
@@ -139,9 +163,6 @@ export class QueueManager {
     }
   }
 
-  /**
-   * Reorder queued songs (fromIndex to toIndex)
-   */
   move(fromIndex, toIndex) {
     if (
       fromIndex < 0 ||
@@ -154,14 +175,17 @@ export class QueueManager {
     }
 
     const currentSong = this.getCurrentSong();
-    const item = this.queue.splice(fromIndex, 1)[0];
+    const [item] = this.queue.splice(fromIndex, 1);
     this.queue.splice(toIndex, 0, item);
 
-    // Update currentIndex to follow current track
     if (currentSong) {
       this.currentIndex = this.queue.findIndex(
         (s) => (s._id || s.id) === (currentSong._id || currentSong.id)
       );
+      if (fromIndex === this.currentIndex || toIndex === this.currentIndex) {
+        // Keep current track pointer exact even with duplicate songs
+        if (this.queue[toIndex] === currentSong) this.currentIndex = toIndex;
+      }
     }
 
     this._save();
@@ -172,9 +196,6 @@ export class QueueManager {
     });
   }
 
-  /**
-   * Clear queue (keeps current song if desired)
-   */
   clear(keepCurrent = true) {
     const current = this.getCurrentSong();
     if (keepCurrent && current) {
@@ -194,28 +215,26 @@ export class QueueManager {
     });
   }
 
-  /**
-   * Jump to specific index
-   */
   jumpTo(index) {
     if (index >= 0 && index < this.queue.length) {
       this.currentIndex = index;
       this._save();
       const song = this.getCurrentSong();
       this._emit("currentsongchanged", song);
+      this._emit("queuechanged", {
+        queue: this.queue,
+        currentIndex: this.currentIndex,
+        currentSong: song,
+      });
       return song;
     }
     return null;
   }
 
-  /**
-   * Move to next song respecting repeat mode and queue end
-   */
   next() {
     if (this.queue.length === 0) return null;
 
     if (this.repeatMode === "one") {
-      // Repeat current song
       const song = this.getCurrentSong();
       this._emit("currentsongchanged", song);
       return song;
@@ -237,14 +256,10 @@ export class QueueManager {
       return song;
     }
 
-    // End of queue with repeat "off"
     this._emit("queueended");
     return null;
   }
 
-  /**
-   * Move to previous song
-   */
   previous() {
     if (this.queue.length === 0) return null;
 
@@ -256,7 +271,6 @@ export class QueueManager {
       return song;
     }
 
-    // If at start and repeat all is on, jump to last song
     if (this.repeatMode === "all") {
       this.currentIndex = this.queue.length - 1;
       this._save();
@@ -270,13 +284,10 @@ export class QueueManager {
     return song;
   }
 
-  /**
-   * Toggle shuffle mode
-   */
   toggleShuffle() {
     this.isShuffle = !this.isShuffle;
     if (this.isShuffle) {
-      this._applyShuffle();
+      this._applyShuffle(false);
     } else {
       this._restoreOriginalOrder();
     }
@@ -290,26 +301,24 @@ export class QueueManager {
     return this.isShuffle;
   }
 
-  _applyShuffle() {
+  _applyShuffle(shuffleAll = false) {
     if (this.queue.length <= 1) return;
-    const currentSong = this.getCurrentSong();
+    const currentSong = shuffleAll ? null : this.getCurrentSong();
 
-    // Separate current song and upcoming/past songs
-    const others = this.queue.filter(
-      (s) => (s._id || s.id) !== (currentSong?._id || currentSong?.id)
-    );
+    const pool = currentSong
+      ? this.queue.filter((_, idx) => idx !== this.currentIndex)
+      : [...this.queue];
 
-    // Fisher-Yates shuffle
-    for (let i = others.length - 1; i > 0; i--) {
+    for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j], others[i]];
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
 
     if (currentSong) {
-      this.queue = [currentSong, ...others];
+      this.queue = [currentSong, ...pool];
       this.currentIndex = 0;
     } else {
-      this.queue = others;
+      this.queue = pool;
       this.currentIndex = 0;
     }
   }
@@ -325,29 +334,53 @@ export class QueueManager {
     }
   }
 
-  /**
-   * Cycle repeat mode: "off" -> "all" -> "one" -> "off"
-   */
   cycleRepeat() {
-    if (this.repeatMode === "off") {
-      this.repeatMode = "all";
-    } else if (this.repeatMode === "all") {
-      this.repeatMode = "one";
-    } else {
-      this.repeatMode = "off";
-    }
+    if (this.repeatMode === "off") this.repeatMode = "all";
+    else if (this.repeatMode === "all") this.repeatMode = "one";
+    else this.repeatMode = "off";
+
     this._save();
     this._emit("repeatchanged", this.repeatMode);
     return this.repeatMode;
   }
 
+  hydrateFromServer(queueState) {
+    if (!queueState || !Array.isArray(queueState.songs) || queueState.songs.length === 0) return;
+    // Hydrate server queue only if local queue is currently empty
+    if (this.queue.length === 0) {
+      this.queue = queueState.songs;
+      this.originalQueue = [...this.queue];
+      this.currentIndex = Math.max(
+        0,
+        Math.min(this.queue.length - 1, Number(queueState.currentIndex || 0))
+      );
+      this._emit("queuechanged", {
+        queue: this.queue,
+        currentIndex: this.currentIndex,
+        currentSong: this.getCurrentSong(),
+      });
+    }
+  }
+
   _save() {
     try {
-      localStorage.setItem("portfolio_music_queue", JSON.stringify(this.queue.slice(0, 50)));
+      localStorage.setItem("portfolio_music_queue", JSON.stringify(this.queue.slice(0, 60)));
       localStorage.setItem("portfolio_music_curr_idx", String(this.currentIndex));
       localStorage.setItem("portfolio_music_shuffle", String(this.isShuffle));
       localStorage.setItem("portfolio_music_repeat", this.repeatMode);
     } catch (_e) {}
+
+    if (window.MusicApi && window.MusicApi.getListenerToken()) {
+      clearTimeout(this._syncTimer);
+      this._syncTimer = setTimeout(() => {
+        const songIds = this.queue.map((s) => s._id || s.id).filter(Boolean).slice(0, 60);
+        window.MusicApi.syncQueue({
+          songIds,
+          currentIndex: this.currentIndex,
+          currentTime: 0,
+        });
+      }, 1200);
+    }
   }
 
   restore() {
@@ -358,17 +391,11 @@ export class QueueManager {
         this.originalQueue = [...this.queue];
       }
       const savedIdx = localStorage.getItem("portfolio_music_curr_idx");
-      if (savedIdx !== null) {
-        this.currentIndex = parseInt(savedIdx, 10);
-      }
+      if (savedIdx !== null) this.currentIndex = parseInt(savedIdx, 10);
       const savedShuffle = localStorage.getItem("portfolio_music_shuffle");
-      if (savedShuffle !== null) {
-        this.isShuffle = savedShuffle === "true";
-      }
+      if (savedShuffle !== null) this.isShuffle = savedShuffle === "true";
       const savedRepeat = localStorage.getItem("portfolio_music_repeat");
-      if (savedRepeat) {
-        this.repeatMode = savedRepeat;
-      }
+      if (savedRepeat) this.repeatMode = savedRepeat;
     } catch (_e) {}
   }
 }
@@ -376,4 +403,3 @@ export class QueueManager {
 if (typeof window !== "undefined") {
   window.QueueManager = QueueManager;
 }
-

@@ -182,7 +182,7 @@
   </script>
 
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="/music/music.css">
+  <link rel="stylesheet" href="/js/music/player.css">
 </head>
 
 <body>
@@ -844,6 +844,12 @@
           const playerUI = new PlayerUI({ engine, queue, playlists });
           window.sharedAudioPlayer = { engine, queue, playlists, playerUI };
           window.portfolioPlayerUI = playerUI;
+          if (MusicApi.getListenerToken()) {
+            playlists.syncFromServer(MusicApi).then((me) => {
+              if (me?.listener?.preferences) engine.applyServerPreferences(me.listener.preferences);
+              if (me?.queueState) queue.hydrateFromServer(me.queueState);
+            });
+          }
         }
       } catch (err) {
         console.warn("Music player initialization notice:", err);

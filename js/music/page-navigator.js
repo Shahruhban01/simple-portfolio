@@ -1,5 +1,5 @@
-// Seamless Public Page Navigator for Ruhban Abdullah Portfolio
-// Preserves persistent audio playback across portfolio navigation without full-page reloads
+// Seamless Public Page Navigator for Ruhban Abdullah Portfolio & Music Platform
+// Preserves persistent audio playback across /, /music, /music/folder/:id, /music/playlist/:id without interrupting the audio element.
 
 export class PageNavigator {
   constructor() {
@@ -7,10 +7,12 @@ export class PageNavigator {
     this.handlers = new Map();
     this.cachedViews = new Map();
 
-    // Cache initial view on load
     const initialMain = document.querySelector("main");
     if (initialMain) {
-      if (initialMain.classList.contains("music-page-container")) {
+      if (
+        initialMain.classList.contains("music-app-shell") ||
+        initialMain.classList.contains("music-page-container")
+      ) {
         this.cachedViews.set("music", initialMain);
       } else {
         this.cachedViews.set("portfolio", initialMain);
@@ -33,7 +35,7 @@ export class PageNavigator {
         left: 0;
         height: 3px;
         width: 0%;
-        background-color: var(--accent, #60a5fa);
+        background-color: var(--m-accent, var(--accent, #38bdf8));
         z-index: 99999;
         transition: width 0.2s ease, opacity 0.3s ease;
         opacity: 0;
@@ -63,20 +65,30 @@ export class PageNavigator {
 
   _isMusicUrl(url) {
     const pathname = url.pathname.replace(/\/$/, "");
+    if (pathname.startsWith("/admin/music")) return false;
+    if (pathname === "/music/v1" || pathname.startsWith("/music/v1/")) return false;
     return (
-      pathname.endsWith("/music") ||
-      pathname.includes("/music/index.html") ||
-      pathname.endsWith("music")
+      pathname === "/music" ||
+      pathname.startsWith("/music/") ||
+      pathname.endsWith("/music/index.html")
     );
   }
 
   _isPortfolioUrl(url) {
     const pathname = url.pathname.replace(/\/$/, "");
-    return (
-      pathname === "" ||
-      pathname.endsWith("/simple-portfolio") ||
-      pathname.endsWith("index.html")
-    );
+    return pathname === "" || pathname.endsWith("/simple-portfolio") || pathname.endsWith("/index.html");
+  }
+
+  _ensureCssLoaded(href) {
+    if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = resolve;
+      document.head.appendChild(link);
+    });
   }
 
   _attachLinkInterceptor() {
@@ -87,10 +99,10 @@ export class PageNavigator {
       const href = link.getAttribute("href");
       if (!href) return;
 
-      // Ignore external links, new tabs, downloads, javascript:, mailto:, tel:
       if (
         link.target === "_blank" ||
         link.hasAttribute("download") ||
+        link.hasAttribute("data-no-spa") ||
         href.startsWith("mailto:") ||
         href.startsWith("tel:") ||
         href.startsWith("javascript:")
@@ -98,46 +110,44 @@ export class PageNavigator {
         return;
       }
 
-      // Check destination origin
       try {
         const dest = new URL(href, window.location.href);
         if (dest.origin !== window.location.origin) return;
-
-        // Never intercept admin routes or upload
-        if (dest.pathname.includes("/admin") || dest.pathname.includes("upload.html")) {
-          return;
-        }
+        if (dest.pathname.includes("/admin") || dest.pathname.includes("upload.html")) return;
 
         const isDestMusic = this._isMusicUrl(dest);
         const isDestPortfolio = this._isPortfolioUrl(dest);
 
-        // If not navigating between music and portfolio, let normal browser handle
-        if (!isDestMusic && !isDestPortfolio) {
-          return;
-        }
+        if (!isDestMusic && !isDestPortfolio) return;
 
         const isCurrentMusic = this._isMusicUrl(window.location);
         const isCurrentPortfolio = this._isPortfolioUrl(window.location);
 
-        // Same page with hash anchor (e.g. #projects on home page)
-        if (
-          (isCurrentPortfolio && isDestPortfolio && dest.hash) ||
-          (isCurrentMusic && isDestMusic && dest.hash)
-        ) {
+        if (isCurrentPortfolio && isDestPortfolio && dest.hash) {
           return;
         }
 
-        // Intercept and navigate via SPA to keep music playing
         e.preventDefault();
+        if (isCurrentMusic && isDestMusic) {
+          window.history.pushState({ targetType: "music", url: dest.href }, "", dest.href);
+          this._emit("musicRouteChanged", { url: dest.href, pathname: dest.pathname });
+          return;
+        }
+
         this.navigate(dest.href, true, dest.hash);
-      } catch (_e) {
-        // Fallback to normal navigation
-      }
+      } catch (_e) {}
     });
   }
 
   _attachPopstateListener() {
     window.addEventListener("popstate", () => {
+      if (this._isMusicUrl(window.location) && document.body.classList.contains("music-app-body")) {
+        this._emit("musicRouteChanged", {
+          url: window.location.href,
+          pathname: window.location.pathname,
+        });
+        return;
+      }
       this.navigate(window.location.href, false, window.location.hash);
     });
   }
@@ -151,24 +161,29 @@ export class PageNavigator {
       const dest = new URL(urlStr, window.location.href);
       const isTargetMusic = this._isMusicUrl(dest);
       const targetType = isTargetMusic ? "music" : "portfolio";
-
       const currentMain = document.querySelector("main");
 
-      // Check if we have the view cached
+      if (isTargetMusic) {
+        await this._ensureCssLoaded("/music/v2/music.css");
+        await this._ensureCssLoaded("/js/music/player.css");
+      } else {
+        await this._ensureCssLoaded("/style.css");
+      }
+
       if (this.cachedViews.has(targetType)) {
         const cachedMain = this.cachedViews.get(targetType);
         if (currentMain && currentMain !== cachedMain) {
           currentMain.replaceWith(cachedMain);
         }
-
+        this._syncBodyClasses(targetType);
         this._updateDocumentState(targetType, dest.href, pushState, hash);
-        this._triggerPostNavigate(targetType, { fromCache: true });
+        await this._triggerPostNavigate(targetType, { fromCache: true, url: dest.href });
         return;
       }
 
-      // Not cached: Fetch the HTML
-      const response = await fetch(dest.href, {
-        headers: { "X-Requested-With": "SPA-Navigator" }
+      const fetchUrl = isTargetMusic ? "/music/v2/index.html" : "/";
+      const response = await fetch(fetchUrl, {
+        headers: { "X-Requested-With": "SPA-Navigator" },
       });
 
       if (!response.ok) {
@@ -180,21 +195,20 @@ export class PageNavigator {
       const parser = new DOMParser();
       const doc = parser.parseFromString(htmlText, "text/html");
 
-      const selector = isTargetMusic ? "main.music-page-container" : "main.container";
-      let newMain = doc.querySelector(selector) || doc.querySelector("main");
+      const selector = isTargetMusic ? "main.music-app-shell" : "main.container";
+      const newMain = doc.querySelector(selector) || doc.querySelector("main");
 
       if (newMain && currentMain) {
-        // Cache the newly fetched view
         this.cachedViews.set(targetType, newMain);
 
-        // If navigating to portfolio from a page that was missing modals/overlays, inject them
         if (targetType === "portfolio") {
           this._ensurePortfolioShell(doc);
         }
 
         currentMain.replaceWith(newMain);
+        this._syncBodyClasses(targetType);
         this._updateDocumentState(targetType, dest.href, pushState, hash, doc.title);
-        this._triggerPostNavigate(targetType, { fromCache: false, doc });
+        await this._triggerPostNavigate(targetType, { fromCache: false, doc, url: dest.href });
       } else {
         window.location.href = dest.href;
       }
@@ -207,10 +221,19 @@ export class PageNavigator {
     }
   }
 
+  _syncBodyClasses(targetType) {
+    if (targetType === "music") {
+      document.body.classList.add("music-app-body");
+    } else {
+      document.body.classList.remove("music-app-body");
+    }
+  }
+
   _updateDocumentState(targetType, url, pushState, hash = "", title = "") {
-    const defaultTitle = targetType === "music"
-      ? "Music Library & Web Player - Ruhban Abdullah"
-      : "Ruhban Abdullah - Software Engineer & Full-Stack Developer";
+    const defaultTitle =
+      targetType === "music"
+        ? "Ruhban Audio — Music Streaming & Personal Library"
+        : "Ruhban Abdullah | Software Engineer & Backend Developer";
 
     document.title = title || defaultTitle;
 
@@ -231,13 +254,14 @@ export class PageNavigator {
   }
 
   _ensurePortfolioShell(doc) {
-    // If overlays like palette, terminal, game modals are missing, inject them
     const requiredIds = [
       "palette-overlay",
       "terminal-drawer",
       "shortcuts-overlay",
       "game-overlay",
-      "apocalypse-overlay"
+      "apocalypse-overlay",
+      "toast-container",
+      "location-prompt",
     ];
 
     requiredIds.forEach((id) => {
@@ -249,47 +273,46 @@ export class PageNavigator {
       }
     });
 
-    // If script.js has not been loaded, load it
     if (!window.portfolioScriptLoaded && !document.querySelector('script[src*="script.js"]')) {
       window.portfolioScriptLoaded = true;
-      const script = document.createElement("script");
-      script.src = "/script.js";
-      document.body.appendChild(script);
+      const scripts = [
+        "/script.js",
+        "/js/storage.js",
+        "/js/history.js",
+        "/js/presets.js",
+        "/js/drag-drop.js",
+        "/js/resize.js",
+        "/js/editor.js",
+        "/js/hire-game.js",
+        "/js/ats-apocalypse.js",
+      ];
+      scripts.forEach((src) => {
+        const s = document.createElement("script");
+        s.src = src;
+        document.body.appendChild(s);
+      });
     }
   }
 
   async _triggerPostNavigate(targetType, data) {
     if (targetType === "music") {
-      // Initialize music view
       if (window.initMusicApp) {
         window.initMusicApp();
       } else {
         try {
-          const mod = await import("/music/music.js");
-          if (mod && mod.initMusicApp) {
-            mod.initMusicApp();
-          }
-        } catch (_e) {
-          try {
-            const mod2 = await import("./music/music.js");
-            if (mod2 && mod2.initMusicApp) mod2.initMusicApp();
-          } catch (_e2) {}
-        }
+          const mod = await import("/music/v2/music.js");
+          if (mod && mod.initMusicApp) mod.initMusicApp();
+        } catch (_e) {}
       }
       this._emit("musicLoaded", data);
     } else {
-      // Re-initialize portfolio features if needed
-      if (window.initPortfolioApp) {
-        window.initPortfolioApp();
-      }
+      if (window.initPortfolioApp) window.initPortfolioApp();
       this._emit("portfolioLoaded", data);
     }
   }
 
   on(event, callback) {
-    if (!this.handlers.has(event)) {
-      this.handlers.set(event, []);
-    }
+    if (!this.handlers.has(event)) this.handlers.set(event, []);
     this.handlers.get(event).push(callback);
     return () => {
       const arr = this.handlers.get(event);

@@ -4,7 +4,103 @@
   "rewrites": [
     {
       "source": "/music",
-      "destination": "/music/index.html"
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/folder/:id",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/playlist/:id",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/explore",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/songs",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/favorites",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/recents",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/artists",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/albums",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/folders",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/playlists",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/requests",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/folder/:id",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/playlist/:id",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/explore",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/songs",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/favorites",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/recents",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/artists",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/albums",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/folders",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/playlists",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v2/requests",
+      "destination": "/music/v2/index.html"
+    },
+    {
+      "source": "/music/v1",
+      "destination": "/music/v1/index.html"
     },
     {
       "source": "/admin/music",
@@ -12,4 +108,3 @@
     }
   ]
 }
-
