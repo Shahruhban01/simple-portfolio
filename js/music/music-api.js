@@ -643,6 +643,175 @@ export const MusicApi = {
     });
     return parseJsonOrThrow(res, "Failed to delete request");
   },
+
+  // =========================================================================
+  // ADMIN URL AUDIO IMPORTER & REAL-TIME SSE PROGRESS
+  // =========================================================================
+
+  async getImportCapabilities(token, workerUrl = "") {
+    const qs = workerUrl ? `?workerUrl=${encodeURIComponent(workerUrl)}` : "";
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/capabilities${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to load importer capabilities");
+  },
+
+  async probeImportUrls(token, urls) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/probe`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ urls }),
+    });
+    return parseJsonOrThrow(res, "Failed to validate URLs");
+  },
+
+  async startImportBatch(token, payload) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/batches`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res, "Failed to start URL import batch");
+  },
+
+  async listImportBatches(token, limit = 8) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/batches?limit=${encodeURIComponent(limit)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to load import history");
+  },
+
+  async getImportBatch(token, batchId) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/batches/${encodeURIComponent(batchId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to fetch batch status");
+  },
+
+  async subscribeImportBatchEvents(token, batchId, { onEvent, onClose, onError, signal } = {}) {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/admin/music/imports/batches/${encodeURIComponent(batchId)}/events`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "text/event-stream",
+          },
+          signal,
+        }
+      );
+
+      if (!res.ok || !res.body) {
+        throw new Error(`SSE stream failed with HTTP ${res.status}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+
+        for (const frame of frames) {
+          let eventName = "message";
+          const dataLines = [];
+          for (const rawLine of frame.split(/\r?\n/)) {
+            if (!rawLine || rawLine.startsWith(":")) continue;
+            if (rawLine.startsWith("event:")) {
+              eventName = rawLine.slice(6).trim();
+            } else if (rawLine.startsWith("data:")) {
+              dataLines.push(rawLine.slice(5).trim());
+            }
+          }
+          if (dataLines.length > 0 && onEvent) {
+            try {
+              onEvent(eventName, JSON.parse(dataLines.join("\n")));
+            } catch (_parseErr) {}
+          }
+        }
+      }
+
+      if (onClose) onClose();
+    } catch (err) {
+      if (err?.name !== "AbortError" && onError) {
+        onError(err);
+      }
+    }
+  },
+
+  async cancelImportBatch(token, batchId) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/batches/${encodeURIComponent(batchId)}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to cancel remaining batch jobs");
+  },
+
+  async resumeImportBatch(token, batchId) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/batches/${encodeURIComponent(batchId)}/resume`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to resume batch");
+  },
+
+  async cancelImportJob(token, jobId) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/jobs/${encodeURIComponent(jobId)}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to cancel job");
+  },
+
+  async retryImportJob(token, jobId) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/jobs/${encodeURIComponent(jobId)}/retry`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to retry job");
+  },
+
+  async updateImportJob(token, jobId, updates) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/imports/jobs/${encodeURIComponent(jobId)}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(updates),
+    });
+    return parseJsonOrThrow(res, "Failed to update import job metadata");
+  },
+
+  async getAdminMusicSettings(token) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/settings`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to load admin settings");
+  },
+
+  async updateAdminMusicSettings(token, settings) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/settings`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(settings),
+    });
+    return parseJsonOrThrow(res, "Failed to save admin settings");
+  },
 };
 
 if (typeof window !== "undefined") {

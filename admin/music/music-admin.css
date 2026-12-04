@@ -547,3 +547,172 @@
   }
 }
 
+/* --- URL Audio Importer Styles --- */
+.imp-cap-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.imp-cap-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.imp-cap-pill.ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #10b981;
+}
+
+.imp-cap-pill.warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #f59e0b;
+}
+
+.imp-url-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.imp-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.imp-toolbar-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.imp-job-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  background-color: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imp-job-card.invalid {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.imp-job-card.completed {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.imp-job-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.imp-job-url {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.imp-stage-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.imp-stage-queued { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
+.imp-stage-active { background: rgba(59, 130, 246, 0.18); color: #3b82f6; }
+.imp-stage-completed { background: rgba(16, 185, 129, 0.18); color: #10b981; }
+.imp-stage-failed { background: rgba(239, 68, 68, 0.18); color: #ef4444; }
+.imp-stage-cancelled { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
+
+.imp-rights-box {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+  font-size: 0.84rem;
+}
+
+.imp-batch-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+}
+
+.imp-mini-stat {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  text-align: center;
+  background: var(--bg);
+}
+
+.imp-mini-stat strong {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.imp-mini-stat span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.imp-sse-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.imp-sse-pill.live {
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.imp-error-msg {
+  font-size: 0.82rem;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  padding: 8px 10px;
+  word-break: break-word;
+}
+
+.upload-progress-indeterminate {
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: impIndeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes impIndeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+

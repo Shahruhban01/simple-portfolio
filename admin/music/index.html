@@ -102,11 +102,13 @@
       <!-- Admin Navigation Tabs -->
       <nav class="admin-tabs" aria-label="Music Manager Tabs">
         <button type="button" class="admin-tab-btn active" data-tab="upload">📤 Upload Music</button>
+        <button type="button" class="admin-tab-btn" data-tab="import">📥 Import from URL</button>
         <button type="button" class="admin-tab-btn" data-tab="songs">🎵 Song Library</button>
         <button type="button" class="admin-tab-btn" data-tab="analytics">📈 Analytics</button>
         <button type="button" class="admin-tab-btn" data-tab="requests">📩 Song Requests</button>
         <button type="button" class="admin-tab-btn" data-tab="playlists">📂 Playlists</button>
         <button type="button" class="admin-tab-btn" data-tab="storage">📊 R2 Storage</button>
+        <button type="button" class="admin-tab-btn" data-tab="settings">⚙️ Settings</button>
       </nav>
 
       <!-- TAB 1: UPLOAD MUSIC -->
@@ -128,6 +130,137 @@
         </div>
 
         <div id="upload-status-box" class="status-box" style="display: none;"></div>
+      </div>
+
+      <!-- TAB 1B: IMPORT MUSIC FROM URLs -->
+      <div id="tab-import" class="tab-panel" style="display: none;">
+        <div class="admin-record" style="margin-bottom: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <h2 style="margin: 0 0 4px;">Import Music from URLs</h2>
+              <p class="meta" style="margin: 0;">
+                Paste any authorized YouTube links (<code>watch?v=</code>, <code>youtu.be/</code>, <code>music.youtube.com</code>, Shorts, Live, or Playlists) or direct audio URLs (MP3, WAV, FLAC, M4A, OGG), extract metadata, convert via FFmpeg when needed, and upload to Cloudflare R2.
+              </p>
+            </div>
+            <div id="import-capabilities-badges" class="imp-cap-badges"></div>
+          </div>
+
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="import-urls-textarea">YouTube or Direct Audio URLs (one URL per line):</label>
+            <textarea
+              id="import-urls-textarea"
+              class="form-textarea imp-url-textarea"
+              rows="5"
+              placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://music.youtube.com/watch?v=...&#10;https://www.youtube.com/shorts/...&#10;https://www.youtube.com/playlist?list=..."
+            ></textarea>
+          </div>
+
+          <!-- Batch Import Options -->
+          <div class="imp-settings-grid">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="imp-default-conversion">Audio Conversion Policy</label>
+              <select id="imp-default-conversion" class="form-select">
+                <option value="smart_auto" selected>Smart Auto (Keep MP3/WAV/FLAC/M4A/OGG; convert others)</option>
+                <option value="optimize_mp3">Optimize Lossless to MP3 (WAV/FLAC &rarr; MP3; keep MP3/M4A)</option>
+                <option value="force_mp3">Convert All to MP3 (Never inflate lower bitrates)</option>
+                <option value="keep_original">Keep Original Formats Only</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="imp-default-bitrate">Target MP3 Bitrate (when converting)</label>
+              <select id="imp-default-bitrate" class="form-select">
+                <option value="320" selected>320 kbps (if source supports)</option>
+                <option value="256">256 kbps</option>
+                <option value="192">192 kbps</option>
+                <option value="128">128 kbps</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="imp-default-concurrency">Parallel Concurrency</label>
+              <select id="imp-default-concurrency" class="form-select">
+                <option value="1">1 track at a time (lowest CPU)</option>
+                <option value="2" selected>2 tracks in parallel (Recommended)</option>
+                <option value="3">3 tracks in parallel (Max)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="imp-default-visibility">Default Visibility &amp; Downloads</label>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <select id="imp-default-visibility" class="form-select" style="flex: 1;">
+                  <option value="public" selected>Public</option>
+                  <option value="private">Private</option>
+                </select>
+                <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 0.82rem; white-space: nowrap; cursor: pointer;">
+                  <input type="checkbox" id="imp-default-allow-dl" checked />
+                  <span>Allow DL</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 12px; margin-bottom: 4px;">
+            <label for="imp-worker-url">YouTube Python Worker URL (saved in Admin Settings):</label>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input
+                type="url"
+                id="imp-worker-url"
+                class="form-input"
+                style="flex: 1; min-width: 220px;"
+                placeholder="https://your-music-download.vercel.app (saved in Admin Settings)"
+              />
+              <button type="button" id="imp-save-worker-btn" class="btn-secondary">Save &amp; Connect</button>
+            </div>
+          </div>
+
+          <div class="imp-toolbar-actions" style="align-items: center;">
+            <button type="button" id="import-add-urls-btn" class="btn">+ Add URL(s) &amp; Validate</button>
+            <button type="button" id="import-clear-all-btn" class="btn-secondary">Clear Staged URLs</button>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; cursor: pointer; margin: 0;">
+              <input type="checkbox" id="imp-confirm-youtube-rights" />
+              <span>Confirm rights/permission for YouTube URLs</span>
+            </label>
+          </div>
+          <div id="import-probe-status" class="status-box" style="display: none; margin-top: 12px;"></div>
+        </div>
+
+        <!-- Staged URL Queue -->
+        <div id="import-staging-section" class="admin-record" style="display: none; margin-bottom: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <div>
+              <h3 style="margin: 0;">Staged URLs Ready for Import (<span id="import-staged-count">0</span>)</h3>
+              <p class="meta" style="margin: 2px 0 0;">Review extracted tags or customize metadata before importing into R2 &amp; MongoDB.</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="import-revalidate-btn" class="btn-secondary">↻ Re-Validate All</button>
+              <button type="button" id="import-start-all-btn" class="btn">▶ Import All Valid</button>
+            </div>
+          </div>
+          <div id="import-staged-list" class="upload-queue-list"></div>
+        </div>
+
+        <!-- Active & Recoverable Batch Monitor -->
+        <div id="import-batches-section" style="display: none;">
+          <div class="admin-record" style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+              <div>
+                <h3 style="margin: 0;">Import Batch Progress <span id="import-sse-status" class="imp-sse-pill">Idle</span></h3>
+                <p class="meta" style="margin: 2px 0 0;" id="import-batch-subtitle">Real-time download, FFmpeg conversion, R2 multipart upload &amp; DB registration telemetry</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <select id="import-batch-history-select" class="form-select" style="width: auto; max-width: 240px;"></select>
+                <button type="button" id="import-resume-batch-btn" class="btn-secondary" style="display: none;">↻ Retry / Resume Failed</button>
+                <button type="button" id="import-cancel-batch-btn" class="btn-danger" style="display: none;">⏹ Cancel Remaining</button>
+              </div>
+            </div>
+
+            <div class="imp-batch-summary-grid" id="import-batch-kpis"></div>
+            <div class="upload-progress-outer" style="height: 10px; margin-top: 12px;">
+              <div class="upload-progress-inner" id="import-overall-bar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div id="import-jobs-list" class="upload-queue-list"></div>
+        </div>
       </div>
 
       <!-- TAB 2: SONG LIBRARY -->
@@ -233,6 +366,87 @@
           <div id="storage-details-box" style="margin-top: 16px;">
             <p class="meta">Loading storage stats...</p>
           </div>
+        </div>
+      </div>
+
+      <!-- TAB 7: ADMIN SETTINGS (PERSISTED IN MONGODB) -->
+      <div id="tab-settings" class="tab-panel" style="display: none;">
+        <div class="admin-record" style="margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <div>
+              <h3 style="margin: 0 0 4px;">Admin Music &amp; Worker Settings</h3>
+              <p class="meta" style="margin: 0;">Saved permanently in MongoDB across browsers and sessions so you only need to configure this once.</p>
+            </div>
+            <span id="settings-worker-badge" class="imp-cap-pill">Not Checked</span>
+          </div>
+
+          <form id="admin-settings-form">
+            <div class="form-group">
+              <label for="settings-worker-url">YouTube Python Worker URL (deployed <code>music-download-server</code> on Vercel):</label>
+              <input
+                type="url"
+                id="settings-worker-url"
+                class="form-input"
+                placeholder="https://your-music-download.vercel.app"
+              />
+              <small class="meta" style="display: block; margin-top: 4px;">
+                Set this to your published Vercel URL for <code>music-download-server</code> (or leave blank to use backend <code>DOWNLOAD_SERVER_URL</code> / local <code>http://127.0.0.1:5000</code>).
+              </small>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="settings-default-conversion">Default Audio Conversion Policy:</label>
+                <select id="settings-default-conversion" class="form-select">
+                  <option value="smart_auto">Smart Auto (Keep MP3/WAV/FLAC/M4A; convert DASH/WebM)</option>
+                  <option value="optimize_mp3">Optimize Lossless to MP3</option>
+                  <option value="force_mp3">Convert All to MP3</option>
+                  <option value="keep_original">Keep Original Formats Only</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="settings-default-bitrate">Default Target MP3 Bitrate:</label>
+                <select id="settings-default-bitrate" class="form-select">
+                  <option value="320">320 kbps</option>
+                  <option value="256">256 kbps</option>
+                  <option value="192">192 kbps</option>
+                  <option value="128">128 kbps</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="settings-default-concurrency">Default Parallel Concurrency:</label>
+                <select id="settings-default-concurrency" class="form-select">
+                  <option value="1">1 track at a time</option>
+                  <option value="2">2 tracks in parallel</option>
+                  <option value="3">3 tracks in parallel</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="settings-default-visibility">Default Imported Song Visibility:</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                  <select id="settings-default-visibility" class="form-select" style="flex: 1;">
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                  </select>
+                  <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 0.85rem; white-space: nowrap; cursor: pointer;">
+                    <input type="checkbox" id="settings-default-allow-dl" checked />
+                    <span>Allow DL</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="settings-status-box" class="status-box" style="display: none; margin-bottom: 14px;"></div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="submit" id="settings-save-btn" class="btn">Save Settings</button>
+              <button type="button" id="settings-test-btn" class="btn-secondary">Test Worker Connection</button>
+              <button type="button" id="settings-clear-worker-btn" class="btn-secondary">Clear Saved Worker URL</button>
+            </div>
+          </form>
         </div>
       </div>
     </section>

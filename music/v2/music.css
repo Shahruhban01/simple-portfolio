@@ -1219,7 +1219,7 @@ body.music-app-body {
   }
 
   body.has-music-player .m-selection-bar {
-    bottom: calc(134px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(156px + env(safe-area-inset-bottom, 0px));
   }
 }
 

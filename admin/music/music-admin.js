@@ -7,12 +7,14 @@ import {
   loadAdminSongRequests,
   openIndividualSongAnalyticsModal,
 } from "/admin/music/admin-analytics.js";
+import { AdminUrlImporterController } from "/admin/music/admin-url-importer.js";
 
 // State
 let adminToken = "";
 let currentSongsList = [];
 let allAdminPlaylists = [];
 let stagedUploads = [];
+let urlImporter = null;
 
 function formatSize(bytes) {
   if (!bytes) return "0 B";
@@ -129,11 +131,13 @@ document.addEventListener("DOMContentLoaded", () => {
         panel.style.display = panel.id === `tab-${targetTab}` ? "block" : "none";
       });
 
+      if (targetTab === "import") loadImportTab();
       if (targetTab === "songs") loadSongsList();
       if (targetTab === "analytics") loadAnalyticsView();
       if (targetTab === "requests") loadRequestsView();
       if (targetTab === "playlists") loadPlaylistsList();
       if (targetTab === "storage") loadStorageStats();
+      if (targetTab === "settings") loadSettingsView();
     });
   });
 
@@ -141,6 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupSongListHandlers();
   setupAnalyticsAndRequestHandlers();
   setupPlaylistHandlers();
+  setupSettingsHandlers();
   setupModals();
 });
 
@@ -156,6 +161,7 @@ async function verifyAndInitAdmin() {
   signoutBtn.style.display = "inline-block";
 
   renderOverview(overview);
+  loadSettingsView(true).catch(() => {});
 }
 
 function renderOverview(data) {
@@ -1105,6 +1111,188 @@ function loadAnalyticsView() {
 
 function loadRequestsView() {
   loadAdminSongRequests(adminToken);
+}
+
+function loadImportTab() {
+  if (!urlImporter) {
+    urlImporter = new AdminUrlImporterController({
+      getToken: () => adminToken,
+      onSongImported: async () => {
+        try {
+          const overview = await MusicApi.getAdminOverview(adminToken);
+          renderOverview(overview);
+        } catch (_e) {}
+      },
+      onWorkerSaved: () => loadSettingsView(true),
+    });
+  }
+  urlImporter.onTabShown();
+}
+
+function setupSettingsHandlers() {
+  const form = document.getElementById("admin-settings-form");
+  const testBtn = document.getElementById("settings-test-btn");
+  const clearBtn = document.getElementById("settings-clear-worker-btn");
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    await saveAdminSettingsFromForm();
+  });
+
+  testBtn?.addEventListener("click", async () => {
+    if (!adminToken) return;
+    const statusBox = document.getElementById("settings-status-box");
+    const badge = document.getElementById("settings-worker-badge");
+    const typedUrl = (document.getElementById("settings-worker-url")?.value || "").trim();
+    if (statusBox) {
+      statusBox.style.display = "block";
+      statusBox.className = "status-box";
+      statusBox.textContent = "Testing YouTube Python Worker connection...";
+    }
+    try {
+      const caps = await MusicApi.getImportCapabilities(adminToken, typedUrl);
+      if (caps.youtubeWorker?.connected) {
+        if (badge) {
+          badge.className = "imp-cap-pill ok";
+          badge.textContent = `Connected (yt-dlp ${caps.youtubeWorker.ytdlpVersion || "ok"})`;
+        }
+        if (statusBox) {
+          statusBox.textContent = `Worker reachable at ${caps.youtubeWorker.url} (yt-dlp ${caps.youtubeWorker.ytdlpVersion || "ready"}, authConfigured=${caps.youtubeWorker.authConfigured}). Click Save Settings to store it permanently.`;
+        }
+      } else {
+        if (badge) {
+          badge.className = "imp-cap-pill warn";
+          badge.textContent = "Unreachable / Not Set";
+        }
+        if (statusBox) {
+          statusBox.className = "status-box status-error";
+          statusBox.textContent = caps.youtubeWorker?.error || "No reachable Python Worker found at that URL.";
+        }
+      }
+    } catch (err) {
+      if (statusBox) {
+        statusBox.className = "status-box status-error";
+        statusBox.textContent = err.message || "Worker test failed.";
+      }
+    }
+  });
+
+  clearBtn?.addEventListener("click", async () => {
+    const inp = document.getElementById("settings-worker-url");
+    if (inp) inp.value = "";
+    const impInp = document.getElementById("imp-worker-url");
+    if (impInp) impInp.value = "";
+    try { localStorage.removeItem("portfolio_music_worker_url"); } catch (_e) {}
+    await saveAdminSettingsFromForm("");
+  });
+}
+
+function applySettingsToInputs(settings, workerHealth = null) {
+  if (!settings) return;
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v !== undefined && v !== null) el.value = String(v);
+  };
+
+  setVal("settings-worker-url", settings.youtubeWorkerUrl || "");
+  setVal("imp-worker-url", settings.youtubeWorkerUrl || "");
+  setVal("settings-default-conversion", settings.defaultConversionMode || "smart_auto");
+  setVal("imp-default-conversion", settings.defaultConversionMode || "smart_auto");
+  setVal("settings-default-bitrate", settings.defaultBitrateKbps || 320);
+  setVal("imp-default-bitrate", settings.defaultBitrateKbps || 320);
+  setVal("settings-default-concurrency", settings.defaultConcurrency || 2);
+  setVal("imp-default-concurrency", settings.defaultConcurrency || 2);
+  setVal("settings-default-visibility", settings.defaultVisibility || "public");
+  setVal("imp-default-visibility", settings.defaultVisibility || "public");
+
+  const sChk = document.getElementById("settings-default-allow-dl");
+  if (sChk) sChk.checked = settings.defaultAllowDownload !== false;
+  const iChk = document.getElementById("imp-default-allow-dl");
+  if (iChk) iChk.checked = settings.defaultAllowDownload !== false;
+
+  const badge = document.getElementById("settings-worker-badge");
+  if (badge) {
+    if (workerHealth?.connected) {
+      badge.className = "imp-cap-pill ok";
+      badge.textContent = `Connected (yt-dlp ${workerHealth.ytdlpVersion || "ok"})`;
+    } else if (settings.youtubeWorkerUrl) {
+      badge.className = "imp-cap-pill warn";
+      badge.textContent = "Saved (Offline / Cold)";
+    } else if (settings.envWorkerConfigured) {
+      badge.className = "imp-cap-pill ok";
+      badge.textContent = "Using Env DOWNLOAD_SERVER_URL";
+    } else {
+      badge.className = "imp-cap-pill";
+      badge.textContent = "Not Set";
+    }
+  }
+}
+
+async function loadSettingsView(silent = false) {
+  if (!adminToken) return;
+  const statusBox = document.getElementById("settings-status-box");
+  if (!silent && statusBox) statusBox.style.display = "none";
+  try {
+    const data = await MusicApi.getAdminMusicSettings(adminToken);
+    applySettingsToInputs(data.settings, data.workerHealth);
+  } catch (err) {
+    if (!silent && statusBox) {
+      statusBox.style.display = "block";
+      statusBox.className = "status-box status-error";
+      statusBox.textContent = err.message || "Failed to load admin settings.";
+    }
+  }
+}
+
+async function saveAdminSettingsFromForm(explicitWorkerUrl = null) {
+  if (!adminToken) return;
+  const statusBox = document.getElementById("settings-status-box");
+  if (statusBox) {
+    statusBox.style.display = "block";
+    statusBox.className = "status-box";
+    statusBox.textContent = "Saving admin settings to database...";
+  }
+  try {
+    const youtubeWorkerUrl =
+      explicitWorkerUrl !== null
+        ? explicitWorkerUrl
+        : (document.getElementById("settings-worker-url")?.value || "").trim();
+
+    const payload = {
+      youtubeWorkerUrl,
+      defaultConversionMode: document.getElementById("settings-default-conversion")?.value || "smart_auto",
+      defaultBitrateKbps: Number(document.getElementById("settings-default-bitrate")?.value || 320),
+      defaultConcurrency: Number(document.getElementById("settings-default-concurrency")?.value || 2),
+      defaultVisibility: document.getElementById("settings-default-visibility")?.value || "public",
+      defaultAllowDownload: document.getElementById("settings-default-allow-dl")?.checked !== false,
+    };
+
+    const res = await MusicApi.updateAdminMusicSettings(adminToken, payload);
+    applySettingsToInputs(res.settings, res.workerHealth);
+
+    try {
+      if (res.settings?.youtubeWorkerUrl) {
+        localStorage.setItem("portfolio_music_worker_url", res.settings.youtubeWorkerUrl);
+      } else {
+        localStorage.removeItem("portfolio_music_worker_url");
+      }
+    } catch (_e) {}
+
+    if (statusBox) {
+      statusBox.className = "status-box";
+      statusBox.textContent = res.workerHealth?.connected
+        ? `Settings saved & Worker connected (${res.workerHealth.url}, yt-dlp ${res.workerHealth.ytdlpVersion || "ok"}).`
+        : res.settings?.youtubeWorkerUrl
+          ? `Settings saved to database. Worker health check: ${res.workerHealth?.error || "unreachable"}.`
+          : "Settings saved to database.";
+    }
+  } catch (err) {
+    if (statusBox) {
+      statusBox.className = "status-box status-error";
+      statusBox.textContent = err.message || "Failed saving settings.";
+    }
+  }
 }
 
 function openCoverModal(song) {
