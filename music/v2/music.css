@@ -1372,6 +1372,31 @@ body.music-app-body {
   background: #f59e0b;
 }
 
+.m-access-signoff-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.m-access-signoff-btn:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.75);
+}
+
+:root:not([data-theme="dark"]) .m-access-signoff-btn {
+  color: #b91c1c;
+}
+
 @keyframes mAccessPulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.72; }

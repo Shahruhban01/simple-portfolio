@@ -157,20 +157,43 @@ export class MusicAccessController {
     const remSec = this._getRemainingSeconds();
     let pill = document.getElementById("music-access-timer-pill");
     let textEl = document.getElementById("music-access-timer-text");
+    let signOffBtn = document.getElementById("music-sign-off-btn");
 
-    if (!pill) {
-      const host =
-        document.querySelector(".m-topbar-actions") ||
-        document.querySelector(".music-header-top") ||
-        document.querySelector(".m-topbar");
-      if (host) {
-        pill = document.createElement("div");
-        pill.id = "music-access-timer-pill";
-        pill.className = "m-access-timer-pill";
-        pill.setAttribute("aria-live", "off");
-        pill.innerHTML = `<span class="m-access-timer-dot" aria-hidden="true"></span><span id="music-access-timer-text"></span>`;
-        host.prepend(pill);
-        textEl = document.getElementById("music-access-timer-text");
+    const host =
+      document.querySelector(".m-topbar-actions") ||
+      document.querySelector(".music-header-top") ||
+      document.querySelector(".m-topbar");
+
+    if (!pill && host) {
+      pill = document.createElement("div");
+      pill.id = "music-access-timer-pill";
+      pill.className = "m-access-timer-pill";
+      pill.setAttribute("aria-live", "off");
+      pill.innerHTML = `<span class="m-access-timer-dot" aria-hidden="true"></span><span id="music-access-timer-text"></span>`;
+      host.prepend(pill);
+      textEl = document.getElementById("music-access-timer-text");
+    }
+
+    if (!signOffBtn && host) {
+      signOffBtn = document.createElement("button");
+      signOffBtn.type = "button";
+      signOffBtn.id = "music-sign-off-btn";
+      signOffBtn.className = "m-access-signoff-btn";
+      signOffBtn.title = "Sign off and end listening session";
+      signOffBtn.setAttribute("aria-label", "Sign off and terminate session");
+      signOffBtn.textContent = "Sign Off";
+      if (pill && pill.parentElement === host) {
+        pill.insertAdjacentElement("afterend", signOffBtn);
+      } else {
+        host.prepend(signOffBtn);
+      }
+    }
+
+    if (signOffBtn) {
+      signOffBtn.style.display = "inline-flex";
+      if (!signOffBtn.dataset.bound) {
+        signOffBtn.dataset.bound = "1";
+        signOffBtn.addEventListener("click", () => this.signOff());
       }
     }
 
@@ -211,6 +234,8 @@ export class MusicAccessController {
 
     const pill = document.getElementById("music-access-timer-pill");
     if (pill) pill.style.display = "none";
+    const signOffBtn = document.getElementById("music-sign-off-btn");
+    if (signOffBtn) signOffBtn.style.display = "none";
 
     if (typeof this.onSessionExpired === "function") {
       try {
@@ -223,6 +248,40 @@ export class MusicAccessController {
       title: "Session Expired",
       message: customMessage || EXPIRED_EXACT_MESSAGE,
       tone: "warning",
+      primaryLabel: "Refresh Page",
+      onPrimary: () => window.location.reload(),
+    });
+  }
+
+  async signOff() {
+    if (this.isExpired) return;
+    this.isExpired = true;
+    this._stopTimers();
+    this._stopAudioImmediately();
+
+    const pill = document.getElementById("music-access-timer-pill");
+    if (pill) pill.style.display = "none";
+    const signOffBtn = document.getElementById("music-sign-off-btn");
+    if (signOffBtn) signOffBtn.style.display = "none";
+
+    try {
+      await MusicApi.releaseMusicAccess();
+    } catch (_e) {}
+    MusicApi.clearAccessToken();
+    this.session = null;
+    this.expiresAtMs = 0;
+
+    if (typeof this.onSessionExpired === "function") {
+      try {
+        this.onSessionExpired();
+      } catch (_e) {}
+    }
+
+    this._showGateScreen({
+      icon: "👋",
+      title: "Signed Off",
+      message: "Your music access session has been terminated and your slot has been released.",
+      tone: "default",
       primaryLabel: "Refresh Page",
       onPrimary: () => window.location.reload(),
     });
@@ -264,10 +323,10 @@ export class MusicAccessController {
     } catch (err) {
       if (err?.code === "ACCESS_SLOTS_FULL" || err?.status === 403) {
         this._showGateScreen({
-          icon: "👥",
-          title: "Listener Limit Reached",
-          message: err.message || "All concurrent listener slots are currently occupied. Please try again later.",
-          tone: "warning",
+          icon: "🚫",
+          title: "Site down",
+          message: "Site down. Please try again later.",
+          tone: "danger",
           primaryLabel: "Retry",
           onPrimary: () => this._promptAndVerify(resolveAccess),
           secondaryLabel: "Refresh Page",
@@ -330,6 +389,8 @@ export class MusicAccessController {
       this._hideGateOverlay();
       const pill = document.getElementById("music-access-timer-pill");
       if (pill) pill.style.display = "none";
+      const signOffBtn = document.getElementById("music-sign-off-btn");
+      if (signOffBtn) signOffBtn.style.display = "none";
       return true;
     }
 
