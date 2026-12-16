@@ -155,8 +155,24 @@ export class MusicAccessController {
   _tickCountdown() {
     if (!this.session || this.isExpired) return;
     const remSec = this._getRemainingSeconds();
-    const pill = document.getElementById("music-access-timer-pill");
-    const textEl = document.getElementById("music-access-timer-text");
+    let pill = document.getElementById("music-access-timer-pill");
+    let textEl = document.getElementById("music-access-timer-text");
+
+    if (!pill) {
+      const host =
+        document.querySelector(".m-topbar-actions") ||
+        document.querySelector(".music-header-top") ||
+        document.querySelector(".m-topbar");
+      if (host) {
+        pill = document.createElement("div");
+        pill.id = "music-access-timer-pill";
+        pill.className = "m-access-timer-pill";
+        pill.setAttribute("aria-live", "off");
+        pill.innerHTML = `<span class="m-access-timer-dot" aria-hidden="true"></span><span id="music-access-timer-text"></span>`;
+        host.prepend(pill);
+        textEl = document.getElementById("music-access-timer-text");
+      }
+    }
 
     if (pill && textEl) {
       pill.style.display = "inline-flex";

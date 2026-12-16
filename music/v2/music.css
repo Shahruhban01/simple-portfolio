@@ -1145,7 +1145,9 @@ body.music-app-body {
     order: 2;
     margin-left: auto;
     gap: 5px;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
   }
 
   .m-privacy-label {
