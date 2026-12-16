@@ -1186,6 +1186,16 @@ function setupSettingsHandlers() {
     try { localStorage.removeItem("portfolio_music_worker_url"); } catch (_e) {}
     await saveAdminSettingsFromForm("");
   });
+
+  document.getElementById("settings-refresh-sessions-btn")?.addEventListener("click", () => {
+    loadActiveAccessSessions();
+  });
+
+  document.getElementById("settings-reset-access-code-btn")?.addEventListener("click", async () => {
+    const codeInp = document.getElementById("settings-access-code");
+    if (codeInp) codeInp.value = "";
+    await saveAdminSettingsFromForm(null, { resetAccessCodeToEnv: true });
+  });
 }
 
 function applySettingsToInputs(settings, workerHealth = null) {
@@ -1210,6 +1220,28 @@ function applySettingsToInputs(settings, workerHealth = null) {
   if (sChk) sChk.checked = settings.defaultAllowDownload !== false;
   const iChk = document.getElementById("imp-default-allow-dl");
   if (iChk) iChk.checked = settings.defaultAllowDownload !== false;
+
+  const accChk = document.getElementById("settings-access-enabled");
+  if (accChk) accChk.checked = settings.accessControlEnabled !== false;
+  setVal("settings-max-sessions", settings.maxConcurrentSessions || 5);
+  setVal("settings-session-duration", settings.sessionDurationMinutes || 30);
+
+  const accCodeInp = document.getElementById("settings-access-code");
+  if (accCodeInp) accCodeInp.value = "";
+
+  const accBadge = document.getElementById("settings-access-code-badge");
+  if (accBadge) {
+    if (settings.accessControlEnabled === false) {
+      accBadge.className = "imp-cap-pill warn";
+      accBadge.textContent = "Protection Disabled";
+    } else if (settings.accessCodeSource === "admin_settings") {
+      accBadge.className = "imp-cap-pill ok";
+      accBadge.textContent = "Custom Admin Code Active";
+    } else {
+      accBadge.className = "imp-cap-pill ok";
+      accBadge.textContent = "Env MUSIC_ACCESS_CODE Active";
+    }
+  }
 
   const badge = document.getElementById("settings-worker-badge");
   if (badge) {
@@ -1236,6 +1268,9 @@ async function loadSettingsView(silent = false) {
   try {
     const data = await MusicApi.getAdminMusicSettings(adminToken);
     applySettingsToInputs(data.settings, data.workerHealth);
+    if (!silent) {
+      await loadActiveAccessSessions();
+    }
   } catch (err) {
     if (!silent && statusBox) {
       statusBox.style.display = "block";
@@ -1245,7 +1280,72 @@ async function loadSettingsView(silent = false) {
   }
 }
 
-async function saveAdminSettingsFromForm(explicitWorkerUrl = null) {
+function formatRemainingSec(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+async function loadActiveAccessSessions() {
+  if (!adminToken) return;
+  const container = document.getElementById("admin-active-sessions-list");
+  const badge = document.getElementById("settings-sessions-badge");
+  if (!container) return;
+
+  try {
+    const data = await MusicApi.getAdminAccessSessions(adminToken);
+    const sessions = data.sessions || [];
+    if (badge) {
+      badge.className = sessions.length >= (data.maxConcurrentSessions || 5) ? "imp-cap-pill warn" : "imp-cap-pill ok";
+      badge.textContent = `${sessions.length} / ${data.maxConcurrentSessions || 5} Active`;
+    }
+
+    if (sessions.length === 0) {
+      container.innerHTML = `<p class="meta">No active listener sessions right now.</p>`;
+      return;
+    }
+
+    container.innerHTML = sessions
+      .map((s) => {
+        const granted = s.grantedAt ? new Date(s.grantedAt).toLocaleTimeString() : "-";
+        const rem = formatRemainingSec(s.remainingSeconds);
+        const ua = escapeHtml(s.userAgentSummary || "Unknown browser");
+        const sid = escapeHtml(s.sessionId);
+        return `
+          <div class="admin-song-row" style="justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px;">
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-weight: 600; font-size: 0.92rem;">${ua} <span class="meta" style="font-weight: 400;">(${sid.slice(0, 14)}...)</span></div>
+              <div class="meta" style="margin-top: 3px;">Granted: ${escapeHtml(granted)} &bull; Remaining: <strong>${rem}</strong></div>
+            </div>
+            <button type="button" class="btn-danger btn-sm btn-terminate-access-session" data-session-id="${sid}">Terminate</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll(".btn-terminate-access-session").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.dataset.sessionId;
+        if (!sid) return;
+        btn.disabled = true;
+        btn.textContent = "Ending...";
+        try {
+          await MusicApi.terminateAdminAccessSession(adminToken, sid);
+          await loadActiveAccessSessions();
+        } catch (err) {
+          alert(err.message || "Failed to terminate session.");
+          btn.disabled = false;
+          btn.textContent = "Terminate";
+        }
+      });
+    });
+  } catch (err) {
+    container.innerHTML = `<p class="meta" style="color: #ef4444;">${escapeHtml(err.message || "Failed to load sessions.")}</p>`;
+  }
+}
+
+async function saveAdminSettingsFromForm(explicitWorkerUrl = null, extraPayload = {}) {
   if (!adminToken) return;
   const statusBox = document.getElementById("settings-status-box");
   if (statusBox) {
@@ -1259,6 +1359,8 @@ async function saveAdminSettingsFromForm(explicitWorkerUrl = null) {
         ? explicitWorkerUrl
         : (document.getElementById("settings-worker-url")?.value || "").trim();
 
+    const newAccessCode = (document.getElementById("settings-access-code")?.value || "").trim();
+
     const payload = {
       youtubeWorkerUrl,
       defaultConversionMode: document.getElementById("settings-default-conversion")?.value || "smart_auto",
@@ -1266,10 +1368,18 @@ async function saveAdminSettingsFromForm(explicitWorkerUrl = null) {
       defaultConcurrency: Number(document.getElementById("settings-default-concurrency")?.value || 2),
       defaultVisibility: document.getElementById("settings-default-visibility")?.value || "public",
       defaultAllowDownload: document.getElementById("settings-default-allow-dl")?.checked !== false,
+      accessControlEnabled: document.getElementById("settings-access-enabled")?.checked !== false,
+      maxConcurrentSessions: Number(document.getElementById("settings-max-sessions")?.value || 5),
+      sessionDurationMinutes: Number(document.getElementById("settings-session-duration")?.value || 30),
+      ...extraPayload,
     };
+    if (newAccessCode && !extraPayload.resetAccessCodeToEnv) {
+      payload.accessCode = newAccessCode;
+    }
 
     const res = await MusicApi.updateAdminMusicSettings(adminToken, payload);
     applySettingsToInputs(res.settings, res.workerHealth);
+    await loadActiveAccessSessions();
 
     try {
       if (res.settings?.youtubeWorkerUrl) {

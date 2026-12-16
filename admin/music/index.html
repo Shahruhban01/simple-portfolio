@@ -439,6 +439,39 @@
               </div>
             </div>
 
+            <div style="margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+                <h3 style="margin: 0;">Music Platform Access Control (`/music`)</h3>
+                <span id="settings-access-code-badge" class="imp-cap-pill">Code: Env Default</span>
+              </div>
+
+              <div class="form-group">
+                <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
+                  <input type="checkbox" id="settings-access-enabled" checked />
+                  <span>Require access code &amp; enforce concurrent listener slots on <code>/music</code></span>
+                </label>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="settings-max-sessions">Max Concurrent Listener Sessions:</label>
+                  <input type="number" id="settings-max-sessions" class="form-input" min="1" max="500" value="5" />
+                </div>
+                <div class="form-group">
+                  <label for="settings-session-duration">Session Duration (Minutes):</label>
+                  <input type="number" id="settings-session-duration" class="form-input" min="1" max="1440" value="30" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="settings-access-code">Change Access Code (leave blank to keep current code):</label>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <input type="password" id="settings-access-code" class="form-input" style="flex: 1; min-width: 200px;" placeholder="Enter new access code (min 3 chars)" autocomplete="new-password" />
+                  <button type="button" id="settings-reset-access-code-btn" class="btn-secondary">Reset to Env Code</button>
+                </div>
+              </div>
+            </div>
+
             <div id="settings-status-box" class="status-box" style="display: none; margin-bottom: 14px;"></div>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -447,6 +480,22 @@
               <button type="button" id="settings-clear-worker-btn" class="btn-secondary">Clear Saved Worker URL</button>
             </div>
           </form>
+
+          <div style="margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--border);">
+            <div class="section-header-row" style="margin-bottom: 12px;">
+              <div>
+                <h3 style="margin: 0;">Active Listener Sessions</h3>
+                <p class="meta" style="margin: 4px 0 0;">Live visitor sessions holding `/music` slots. Terminating a session immediately stops playback and frees its slot.</p>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span id="settings-sessions-badge" class="imp-cap-pill">0 / 5 Active</span>
+                <button type="button" id="settings-refresh-sessions-btn" class="btn-secondary btn-sm">↻ Refresh Sessions</button>
+              </div>
+            </div>
+            <div id="admin-active-sessions-list">
+              <p class="meta">Loading active sessions...</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>

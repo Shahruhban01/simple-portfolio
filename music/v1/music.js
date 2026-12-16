@@ -6,6 +6,7 @@ import { QueueManager } from "/music/v1/lib/queue.js";
 import { PlaylistManager } from "/music/v1/lib/playlists.js";
 import { PlayerUI, formatTime } from "/music/v1/lib/player-ui.js";
 import { PageNavigator } from "/music/v1/lib/page-navigator.js";
+import { MusicAccessController } from "/js/music/access-control.js";
 
 // Global instances
 let engine;
@@ -46,8 +47,12 @@ export function initMusicApp() {
     pageNavigator = window.portfolioNavigator;
   }
 
-  pageNavigator.on("musicLoaded", () => {
+  pageNavigator.on("musicLoaded", async () => {
     initMusicPageDOM();
+    if (window.sharedMusicAccessController) {
+      const ok = await window.sharedMusicAccessController.ensureAccess();
+      if (!ok) return;
+    }
     loadMusicLibrary();
   });
 
@@ -57,7 +62,17 @@ export function initMusicApp() {
   engine.on("pause", () => updateActiveSongHighlight());
 
   initMusicPageDOM();
-  loadMusicLibrary();
+  if (!window.sharedMusicAccessController) {
+    window.sharedMusicAccessController = new MusicAccessController({
+      onSessionExpired: () => {
+        allSongs = [];
+        publicPlaylists = [];
+      },
+    });
+  }
+  window.sharedMusicAccessController.ensureAccess().then((ok) => {
+    if (ok) loadMusicLibrary();
+  });
 }
 
 function initMusicPageDOM() {

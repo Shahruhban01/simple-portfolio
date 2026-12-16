@@ -11,6 +11,8 @@ const API_BASE_URL = (
   : "https://api.developerruhban.online";
 
 const LISTENER_TOKEN_KEY = "portfolio_music_listener_token";
+const ACCESS_TOKEN_KEY = "portfolio_music_access_token";
+const BROWSER_ID_KEY = "portfolio_music_browser_id";
 
 function getStoredListenerToken() {
   try {
@@ -27,12 +29,58 @@ function saveListenerToken(token) {
   } catch (_e) {}
 }
 
+function getStoredAccessToken() {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_KEY) || "";
+  } catch (_e) {
+    return "";
+  }
+}
+
+function saveAccessToken(token) {
+  if (!token || typeof token !== "string") return;
+  try {
+    localStorage.setItem(ACCESS_TOKEN_KEY, token.trim());
+  } catch (_e) {}
+}
+
+function clearAccessToken() {
+  try {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+  } catch (_e) {}
+}
+
+function getOrCreateBrowserInstanceId() {
+  try {
+    let bid = localStorage.getItem(BROWSER_ID_KEY);
+    if (!bid) {
+      const rand =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      bid = `br_${rand}`;
+      localStorage.setItem(BROWSER_ID_KEY, bid);
+    }
+    return bid;
+  } catch (_e) {
+    return "";
+  }
+}
+
 async function apiFetch(path, options = {}) {
   const url = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
   const headers = new Headers(options.headers || {});
   const listenerToken = getStoredListenerToken();
   if (listenerToken && !headers.has("X-Listener-Token")) {
     headers.set("X-Listener-Token", listenerToken);
+  }
+  const accessToken = getStoredAccessToken();
+  if (accessToken && !headers.has("X-Music-Access-Token")) {
+    headers.set("X-Music-Access-Token", accessToken);
+  }
+  const browserId = getOrCreateBrowserInstanceId();
+  if (browserId && !headers.has("X-Music-Browser-Id")) {
+    headers.set("X-Music-Browser-Id", browserId);
   }
 
   const res = await fetch(url, {
@@ -52,8 +100,18 @@ async function apiFetch(path, options = {}) {
 async function parseJsonOrThrow(res, fallbackMsg = "Request failed") {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
+    if (
+      res.status === 401 &&
+      (err.code === "SESSION_EXPIRED" || err.code === "ADMIN_TERMINATED" || err.code === "ACCESS_REQUIRED")
+    ) {
+      clearAccessToken();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("music-access-revoked", { detail: err }));
+      }
+    }
     const error = new Error(err.message || fallbackMsg);
     error.status = res.status;
+    error.code = err.code;
     error.data = err;
     throw error;
   }
@@ -69,27 +127,87 @@ export const MusicApi = {
 
   getListenerToken: getStoredListenerToken,
   setListenerToken: saveListenerToken,
+  getAccessToken: getStoredAccessToken,
+  setAccessToken: saveAccessToken,
+  clearAccessToken,
+  getBrowserInstanceId: getOrCreateBrowserInstanceId,
 
   getStreamUrl(songId, token = null) {
     if (!songId) return "";
-    let url = `${API_BASE_URL}/api/music/stream/${encodeURIComponent(songId)}`;
-    if (token) {
-      url += `?token=${encodeURIComponent(token)}`;
+    const url = new URL(`${API_BASE_URL}/api/music/stream/${encodeURIComponent(songId)}`);
+    const accessToken = getStoredAccessToken();
+    if (accessToken) {
+      url.searchParams.set("access", accessToken);
     }
-    return url;
+    if (token) {
+      url.searchParams.set("token", token);
+    }
+    return url.toString();
   },
 
   getCoverUrl(songId) {
     if (!songId) return "";
-    return `${API_BASE_URL}/api/music/cover/${encodeURIComponent(songId)}`;
+    const url = new URL(`${API_BASE_URL}/api/music/cover/${encodeURIComponent(songId)}`);
+    const accessToken = getStoredAccessToken();
+    if (accessToken) {
+      url.searchParams.set("access", accessToken);
+    }
+    return url.toString();
   },
 
   getDownloadAbsoluteUrl(relativeOrAbsPath) {
     if (!relativeOrAbsPath) return "";
-    if (relativeOrAbsPath.startsWith("http://") || relativeOrAbsPath.startsWith("https://")) {
-      return relativeOrAbsPath;
+    const abs =
+      relativeOrAbsPath.startsWith("http://") || relativeOrAbsPath.startsWith("https://")
+        ? relativeOrAbsPath
+        : `${API_BASE_URL}${relativeOrAbsPath.startsWith("/") ? "" : "/"}${relativeOrAbsPath}`;
+    const accessToken = getStoredAccessToken();
+    if (accessToken && abs.startsWith(API_BASE_URL)) {
+      const url = new URL(abs);
+      if (!url.searchParams.has("access")) {
+        url.searchParams.set("access", accessToken);
+      }
+      return url.toString();
     }
-    return `${API_BASE_URL}${relativeOrAbsPath.startsWith("/") ? "" : "/"}${relativeOrAbsPath}`;
+    return abs;
+  },
+
+  // =========================================================================
+  // MUSIC PLATFORM ACCESS CONTROL
+  // =========================================================================
+
+  async getMusicAccessStatus() {
+    const res = await apiFetch("/api/music/access/status");
+    const data = await parseJsonOrThrow(res, "Failed to verify access status");
+    if (data.accessToken) saveAccessToken(data.accessToken);
+    return data;
+  },
+
+  async verifyMusicAccessCode(code) {
+    const browserInstanceId = getOrCreateBrowserInstanceId();
+    const res = await apiFetch("/api/music/access/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, browserInstanceId }),
+    });
+    const data = await parseJsonOrThrow(res, "Access verification failed");
+    if (data.accessToken) saveAccessToken(data.accessToken);
+    return data;
+  },
+
+  async heartbeatMusicAccess() {
+    const res = await apiFetch("/api/music/access/heartbeat", {
+      method: "POST",
+    });
+    return parseJsonOrThrow(res, "Access heartbeat failed");
+  },
+
+  async releaseMusicAccess() {
+    const res = await apiFetch("/api/music/access/release", {
+      method: "POST",
+    });
+    clearAccessToken();
+    return res.ok;
   },
 
   // =========================================================================
@@ -811,6 +929,24 @@ export const MusicApi = {
       body: JSON.stringify(settings),
     });
     return parseJsonOrThrow(res, "Failed to save admin settings");
+  },
+
+  async getAdminAccessSessions(token) {
+    const res = await fetch(`${API_BASE_URL}/api/admin/music/access/sessions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return parseJsonOrThrow(res, "Failed to load active listener sessions");
+  },
+
+  async terminateAdminAccessSession(token, sessionId) {
+    const res = await fetch(
+      `${API_BASE_URL}/api/admin/music/access/sessions/${encodeURIComponent(sessionId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    return parseJsonOrThrow(res, "Failed to terminate listener session");
   },
 };
 

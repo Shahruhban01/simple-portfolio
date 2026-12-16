@@ -38,9 +38,15 @@
           <span aria-hidden="true" style="opacity: 0.4;">|</span>
           <span><a href="/music/v2" data-no-spa="true">Try v2 (Modern Player) &rarr;</a></span>
         </p>
-        <button type="button" id="music-theme-btn" class="toolbar-btn" title="Toggle Theme">
-          <span id="music-theme-icon">◐</span> Theme
-        </button>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div id="music-access-timer-pill" class="m-access-timer-pill" style="display: none;" aria-live="off">
+            <span class="m-access-timer-dot" aria-hidden="true"></span>
+            <span id="music-access-timer-text">Access expires in 30:00</span>
+          </div>
+          <button type="button" id="music-theme-btn" class="toolbar-btn" title="Toggle Theme">
+            <span id="music-theme-icon">◐</span> Theme
+          </button>
+        </div>
       </div>
       <h1>Personal Music Library</h1>
       <p class="subtitle">Personal audio collection, streaming, and listening player</p>

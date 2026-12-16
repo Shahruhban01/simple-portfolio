@@ -10,6 +10,23 @@ const API_BASE_URL = (
   ? "http://localhost:4000"
   : "https://api.developerruhban.online";
 
+function getV1AccessToken() {
+  try {
+    return localStorage.getItem("portfolio_music_access_token") || "";
+  } catch (_e) {
+    return "";
+  }
+}
+
+function v1AccessFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const accessToken = getV1AccessToken();
+  if (accessToken && !headers.has("X-Music-Access-Token")) {
+    headers.set("X-Music-Access-Token", accessToken);
+  }
+  return fetch(url, { ...options, headers, credentials: "include" });
+}
+
 export const MusicApi = {
   baseUrl: API_BASE_URL,
 
@@ -18,11 +35,11 @@ export const MusicApi = {
    */
   getStreamUrl(songId, token = null) {
     if (!songId) return "";
-    let url = `${API_BASE_URL}/api/music/stream/${encodeURIComponent(songId)}`;
-    if (token) {
-      url += `?token=${encodeURIComponent(token)}`;
-    }
-    return url;
+    const url = new URL(`${API_BASE_URL}/api/music/stream/${encodeURIComponent(songId)}`);
+    const accessToken = getV1AccessToken();
+    if (accessToken) url.searchParams.set("access", accessToken);
+    if (token) url.searchParams.set("token", token);
+    return url.toString();
   },
 
   /**
@@ -30,7 +47,10 @@ export const MusicApi = {
    */
   getCoverUrl(songId) {
     if (!songId) return "";
-    return `${API_BASE_URL}/api/music/cover/${encodeURIComponent(songId)}`;
+    const url = new URL(`${API_BASE_URL}/api/music/cover/${encodeURIComponent(songId)}`);
+    const accessToken = getV1AccessToken();
+    if (accessToken) url.searchParams.set("access", accessToken);
+    return url.toString();
   },
 
   /**
@@ -47,7 +67,7 @@ export const MusicApi = {
     if (params.limit) qs.append("limit", params.limit);
 
     const url = `${API_BASE_URL}/api/music/songs${qs.toString() ? `?${qs.toString()}` : ""}`;
-    const res = await fetch(url);
+    const res = await v1AccessFetch(url);
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
       throw new Error(err.message || "Failed to load songs");
@@ -61,7 +81,7 @@ export const MusicApi = {
   async getSong(songId, token = null) {
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE_URL}/api/music/songs/${encodeURIComponent(songId)}`, { headers });
+    const res = await v1AccessFetch(`${API_BASE_URL}/api/music/songs/${encodeURIComponent(songId)}`, { headers });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
       throw new Error(err.message || "Failed to load song");
@@ -73,7 +93,7 @@ export const MusicApi = {
    * Public: Get distinct genres
    */
   async getGenres() {
-    const res = await fetch(`${API_BASE_URL}/api/music/genres`);
+    const res = await v1AccessFetch(`${API_BASE_URL}/api/music/genres`);
     if (!res.ok) return { genres: [] };
     return res.json();
   },
@@ -82,7 +102,7 @@ export const MusicApi = {
    * Public: List public playlists
    */
   async getPlaylists() {
-    const res = await fetch(`${API_BASE_URL}/api/music/playlists`);
+    const res = await v1AccessFetch(`${API_BASE_URL}/api/music/playlists`);
     if (!res.ok) return { playlists: [] };
     return res.json();
   },
@@ -91,7 +111,7 @@ export const MusicApi = {
    * Public: Single playlist
    */
   async getPlaylist(playlistId) {
-    const res = await fetch(`${API_BASE_URL}/api/music/playlists/${encodeURIComponent(playlistId)}`);
+    const res = await v1AccessFetch(`${API_BASE_URL}/api/music/playlists/${encodeURIComponent(playlistId)}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
       throw new Error(err.message || "Failed to load playlist");
@@ -104,7 +124,7 @@ export const MusicApi = {
    */
   async recordPlay(songId) {
     try {
-      await fetch(`${API_BASE_URL}/api/music/songs/${encodeURIComponent(songId)}/play`, {
+      await v1AccessFetch(`${API_BASE_URL}/api/music/songs/${encodeURIComponent(songId)}/play`, {
         method: "POST",
       });
     } catch (_e) {}

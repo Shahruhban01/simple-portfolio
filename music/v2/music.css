@@ -1330,3 +1330,121 @@ body.music-app-body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   MUSIC ACCESS-CONTROL TIMER & GATE SCREENS
+   ============================================================================ */
+
+.m-access-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--m-text, #f8fafc);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.m-access-timer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #38bdf8;
+  flex-shrink: 0;
+}
+
+.m-access-timer-pill.warning {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  animation: mAccessPulse 1.6s ease-in-out infinite;
+}
+
+.m-access-timer-pill.warning .m-access-timer-dot {
+  background: #f59e0b;
+}
+
+@keyframes mAccessPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+.m-access-gate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95000;
+  background: rgba(9, 12, 18, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+body.music-access-locked {
+  overflow: hidden;
+}
+
+.m-access-gate-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--m-surface, #111622);
+  color: var(--m-text, #f8fafc);
+  border: 1px solid var(--m-border, rgba(255, 255, 255, 0.1));
+  border-radius: 18px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.m-access-gate-card.m-access-tone-warning {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.m-access-gate-card.m-access-tone-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.m-access-gate-icon {
+  font-size: 2.3rem;
+  margin-bottom: 12px;
+  line-height: 1;
+}
+
+.m-access-gate-title {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.m-access-gate-msg {
+  margin: 0 0 20px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--m-muted, #94a3b8);
+}
+
+.m-access-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .m-access-timer-pill {
+    font-size: 0.72rem;
+    padding: 5px 8px;
+  }
+
+  .m-access-gate-card {
+    padding: 22px 16px;
+  }
+}

@@ -121,8 +121,13 @@
           <div id="m-search-popover" class="m-search-popover" style="display: none;" role="listbox" aria-label="Quick search results and recent searches"></div>
         </div>
 
-        <!-- Right Controls: Filter, Theme, Privacy Screen Controls (ALWAYS ACCESSIBLE) -->
+        <!-- Right Controls: Access Timer, Filter, Theme, Privacy Screen Controls (ALWAYS ACCESSIBLE) -->
         <div class="m-topbar-actions">
+          <div id="music-access-timer-pill" class="m-access-timer-pill" style="display: none;" aria-live="off">
+            <span class="m-access-timer-dot" aria-hidden="true"></span>
+            <span id="music-access-timer-text">Access expires in 30:00</span>
+          </div>
+
           <button type="button" id="m-open-filters-btn" class="m-btn m-btn-ghost m-filter-trigger" title="Filters &amp; Sorting" aria-label="Filters and Sorting">
             <span>⚙</span><span class="m-filter-label">Filters</span>
             <span id="m-filter-badge" class="m-badge" style="display: none;">0</span>

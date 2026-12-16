@@ -5,6 +5,7 @@ import { QueueManager } from "/js/music/queue.js";
 import { PlaylistManager } from "/js/music/playlists.js";
 import { PlayerUI, formatTime } from "/js/music/player-ui.js";
 import { PageNavigator } from "/js/music/page-navigator.js";
+import { MusicAccessController } from "/js/music/access-control.js";
 import {
   downloadBulkTracks,
   downloadSingleTrack,
@@ -93,6 +94,17 @@ class MusicPlatformApp {
 
     this._bindGlobalEvents();
     this._bindDOMListeners();
+    if (!window.sharedMusicAccessController) {
+      window.sharedMusicAccessController = new MusicAccessController({
+        onSessionExpired: () => {
+          this.allSongsCache = [];
+          this.filteredSongs = [];
+        },
+      });
+    }
+    this.accessController = window.sharedMusicAccessController;
+    const allowed = await this.accessController.ensureAccess();
+    if (!allowed) return;
     await this.loadUserProfile();
     await this.handleUrlRoute(window.location.pathname, false);
   }
@@ -116,9 +128,13 @@ class MusicPlatformApp {
     this.navigator.on("musicRouteChanged", ({ pathname }) => {
       this.handleUrlRoute(pathname, false);
     });
-    this.navigator.on("musicLoaded", () => {
+    this.navigator.on("musicLoaded", async () => {
       this._eventsBound = false;
       this._bindDOMListeners();
+      if (this.accessController) {
+        const allowed = await this.accessController.ensureAccess();
+        if (!allowed) return;
+      }
       this.loadUserProfile();
       this.handleUrlRoute(window.location.pathname, false);
     });
