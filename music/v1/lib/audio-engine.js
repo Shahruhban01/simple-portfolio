@@ -76,9 +76,9 @@ export class AudioEngine {
       }
 
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: song.title || "Personal Track",
-        artist: song.artist || "Ruhban Abdullah",
-        album: song.album || "Personal Music Library",
+        title: song.title || "Track",
+        artist: song.artist || "Unknown Artist",
+        album: song.album || "Music Player",
         artwork,
       });
     } catch (e) {

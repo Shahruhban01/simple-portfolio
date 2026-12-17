@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Ruhban Audio — Music Streaming &amp; Personal Library</title>
+  <title>Music Player — Streaming &amp; Personal Library</title>
   <meta name="description" content="Stream full-length audio, create personal shareable music folders and playlists, request tracks, and listen on desktop or mobile.">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#090c12" id="music-theme-meta">
@@ -13,6 +13,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://vercel.live; style-src 'self' 'unsafe-inline' https://vercel.live; img-src 'self' data: blob: https://api.developerruhban.online http://localhost:4000 http://127.0.0.1:4000 https://cdn.developerruhban.online https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://avatars.githubusercontent.com; connect-src 'self' https://api.developerruhban.online http://localhost:4000 http://127.0.0.1:4000 https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://cdn.developerruhban.online https://vercel.live https://*.vercel.live; media-src 'self' data: blob: https://api.developerruhban.online https://cdn.developerruhban.online https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com http://localhost:4000 http://127.0.0.1:4000; font-src 'self' data: https://vercel.live; frame-src https://vercel.live; object-src 'none'; base-uri 'self'; form-action 'self' https://api.developerruhban.online http://localhost:4000 http://127.0.0.1:4000;">
 
   <script>
+    document.documentElement.classList.add("music-access-pending");
     if (window.top !== window.self) {
       window.top.location = window.self.location;
     }
@@ -41,7 +42,7 @@
       <div class="m-brand">
         <div class="m-brand-mark">♫</div>
         <div>
-          <div class="m-brand-name">Ruhban Audio</div>
+          <div class="m-brand-name">Music Player</div>
           <div class="m-brand-sub">Personal Stream</div>
         </div>
       </div>
@@ -103,7 +104,7 @@
       <header class="m-topbar">
         <div class="m-topbar-left-mobile">
           <a href="/" class="m-icon-btn" title="Back to Portfolio" aria-label="Back to Portfolio">&larr;</a>
-          <span class="m-mobile-title">Ruhban Audio</span>
+          <span class="m-mobile-title">Music Player</span>
         </div>
 
         <!-- Global Search with Instant Suggestions Dropdown -->
@@ -175,7 +176,7 @@
       </section>
 
       <footer class="m-footer">
-        <p>&copy; Ruhban Abdullah &bull; Cloudflare R2 Range Streaming &bull; Zero-Memory ZIP Downloads &bull; <a href="/music/v1" data-no-spa="true" style="color: inherit; text-decoration: underline;">Classic Player (v1)</a></p>
+        <p>&copy; Music Player &bull; Cloudflare R2 Range Streaming &bull; Zero-Memory ZIP Downloads &bull; <a href="/music/v1" data-no-spa="true" style="color: inherit; text-decoration: underline;">Classic Player (v1)</a></p>
       </footer>
     </div>
 

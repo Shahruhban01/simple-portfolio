@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Music Library &amp; Web Player - Ruhban Abdullah</title>
-  <meta name="description" content="Listen to personal music collections, curated playlists, and audio releases on Ruhban Abdullah's web music player.">
+  <title>Music Library &amp; Web Player</title>
+  <meta name="description" content="Listen to music collections, curated playlists, and audio releases on the web music player.">
   <meta name="robots" content="index, follow">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -12,6 +12,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://vercel.live; style-src 'self' 'unsafe-inline' https://vercel.live; img-src 'self' data: blob: https://cdn.developerruhban.online https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://avatars.githubusercontent.com; connect-src 'self' https://api.developerruhban.online http://localhost:4000 http://127.0.0.1:4000 https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://cdn.developerruhban.online https://vercel.live https://*.vercel.live; media-src 'self' data: blob: https://api.developerruhban.online https://cdn.developerruhban.online https://personal-portfolio.2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com https://2e436f4a45eeae751fb8d8d99156d79f.r2.cloudflarestorage.com http://localhost:4000 http://127.0.0.1:4000; font-src 'self' data: https://vercel.live; frame-src https://vercel.live; object-src 'none'; base-uri 'self'; form-action 'self';">
 
   <script>
+    document.documentElement.classList.add("music-access-pending");
     // Anti-clickjacking protection
     if (window.top !== window.self) {
       window.top.location = window.self.location;
@@ -107,7 +108,7 @@
 
     <footer style="margin-top: 48px; border-top: 1px solid var(--border); padding-top: 16px;">
       <p class="meta" style="margin: 0; font-size: 0.82rem;">
-        &copy; Ruhban Abdullah. Personal Music Library &amp; HTML5 Streaming Architecture.
+        &copy; Music Player. Personal Music Library &amp; HTML5 Streaming Architecture.
       </p>
     </footer>
   </main>

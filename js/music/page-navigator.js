@@ -232,7 +232,7 @@ export class PageNavigator {
   _updateDocumentState(targetType, url, pushState, hash = "", title = "") {
     const defaultTitle =
       targetType === "music"
-        ? "Ruhban Audio — Music Streaming & Personal Library"
+        ? "Music Player — Streaming & Personal Library"
         : "Ruhban Abdullah | Software Engineer & Backend Developer";
 
     document.title = title || defaultTitle;

@@ -938,6 +938,21 @@ export const MusicApi = {
     return parseJsonOrThrow(res, "Failed to load active listener sessions");
   },
 
+  async extendAdminAccessSession(token, sessionId, additionalMinutes = 15) {
+    const res = await fetch(
+      `${API_BASE_URL}/api/admin/music/access/sessions/${encodeURIComponent(sessionId)}/extend`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ additionalMinutes }),
+      }
+    );
+    return parseJsonOrThrow(res, "Failed to extend listener session");
+  },
+
   async terminateAdminAccessSession(token, sessionId) {
     const res = await fetch(
       `${API_BASE_URL}/api/admin/music/access/sessions/${encodeURIComponent(sessionId)}`,

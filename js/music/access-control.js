@@ -67,12 +67,24 @@ export class MusicAccessController {
   _hideGateOverlay() {
     const el = this._ensureGateOverlay();
     el.style.display = "none";
+    document.documentElement.classList.remove("music-access-pending");
     document.body.classList.remove("music-access-locked");
+  }
+
+  _purgeVisibleMusicDom() {
+    try {
+      ["m-view-container", "songs-container"].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) node.innerHTML = "";
+      });
+    } catch (_e) {}
   }
 
   _showGateScreen({ icon = "🔒", title, message, tone = "default", primaryLabel, onPrimary, secondaryLabel, onSecondary }) {
     const el = this._ensureGateOverlay();
+    document.documentElement.classList.add("music-access-pending");
     document.body.classList.add("music-access-locked");
+    this._purgeVisibleMusicDom();
     el.style.display = "flex";
     el.innerHTML = `
       <div class="m-access-gate-card m-access-tone-${tone}">
@@ -288,7 +300,7 @@ export class MusicAccessController {
   }
 
   async _promptAndVerify(resolveAccess) {
-    const entered = window.prompt("Enter the access code to enter Ruhban Audio:");
+    const entered = window.prompt("Enter the access code to enter Music Player:");
     if (entered === null || !entered.trim()) {
       this._showGateScreen({
         icon: "🔐",

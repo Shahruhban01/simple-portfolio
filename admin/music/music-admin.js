@@ -1311,18 +1311,63 @@ async function loadActiveAccessSessions() {
         const granted = s.grantedAt ? new Date(s.grantedAt).toLocaleTimeString() : "-";
         const rem = formatRemainingSec(s.remainingSeconds);
         const ua = escapeHtml(s.userAgentSummary || "Unknown browser");
+        const rawName = (s.listenerName || "").trim();
+        const visitorName = rawName && rawName !== "Music Listener" ? escapeHtml(rawName) : "Unnamed Visitor";
         const sid = escapeHtml(s.sessionId);
         return `
           <div class="admin-song-row" style="justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px;">
-            <div style="min-width: 0; flex: 1;">
-              <div style="font-weight: 600; font-size: 0.92rem;">${ua} <span class="meta" style="font-weight: 400;">(${sid.slice(0, 14)}...)</span></div>
+            <div style="min-width: 0; flex: 1 1 220px;">
+              <div style="font-weight: 600; font-size: 0.94rem;">👤 ${visitorName} <span class="meta" style="font-weight: 400;">&bull; ${ua} (${sid.slice(0, 14)}...)</span></div>
               <div class="meta" style="margin-top: 3px;">Granted: ${escapeHtml(granted)} &bull; Remaining: <strong>${rem}</strong></div>
             </div>
-            <button type="button" class="btn-danger btn-sm btn-terminate-access-session" data-session-id="${sid}">Terminate</button>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn-secondary btn-sm btn-extend-access-session" data-session-id="${sid}" data-minutes="15">+15m</button>
+              <button type="button" class="btn-secondary btn-sm btn-extend-access-session" data-session-id="${sid}" data-minutes="30">+30m</button>
+              <button type="button" class="btn-secondary btn-sm btn-extend-custom-session" data-session-id="${sid}">Extend...</button>
+              <button type="button" class="btn-danger btn-sm btn-terminate-access-session" data-session-id="${sid}">Terminate</button>
+            </div>
           </div>
         `;
       })
       .join("");
+
+    container.querySelectorAll(".btn-extend-access-session").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.dataset.sessionId;
+        const mins = Number(btn.dataset.minutes || 15);
+        if (!sid) return;
+        btn.disabled = true;
+        try {
+          await MusicApi.extendAdminAccessSession(adminToken, sid, mins);
+          await loadActiveAccessSessions();
+        } catch (err) {
+          alert(err.message || "Failed to extend session.");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll(".btn-extend-custom-session").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.dataset.sessionId;
+        if (!sid) return;
+        const entered = window.prompt("Extend this session by how many minutes? (1 - 1440)", "15");
+        if (entered === null) return;
+        const mins = parseInt(entered.trim(), 10);
+        if (!Number.isInteger(mins) || mins < 1 || mins > 1440) {
+          alert("Please enter a valid whole number between 1 and 1440 minutes.");
+          return;
+        }
+        btn.disabled = true;
+        try {
+          await MusicApi.extendAdminAccessSession(adminToken, sid, mins);
+          await loadActiveAccessSessions();
+        } catch (err) {
+          alert(err.message || "Failed to extend session.");
+          btn.disabled = false;
+        }
+      });
+    });
 
     container.querySelectorAll(".btn-terminate-access-session").forEach((btn) => {
       btn.addEventListener("click", async () => {

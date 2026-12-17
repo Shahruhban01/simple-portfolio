@@ -120,7 +120,7 @@ export async function downloadBulkTracks(songIds, archiveName, btnEl, playerUI) 
   playerUI?.showToast(`Preparing ZIP archive for ${songIds.length} track(s)...`);
 
   try {
-    const prep = await MusicApi.prepareBulkDownload(songIds, archiveName || "ruhban-audio-pack");
+    const prep = await MusicApi.prepareBulkDownload(songIds, archiveName || "music-player-pack");
     const url = MusicApi.getDownloadAbsoluteUrl(prep.downloadUrl);
     const a = document.createElement("a");
     a.href = url;

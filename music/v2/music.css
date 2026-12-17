@@ -1406,17 +1406,22 @@ body.music-app-body {
   position: fixed;
   inset: 0;
   z-index: 95000;
-  background: rgba(9, 12, 18, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--m-bg, #090c12);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
 
+html.music-access-pending body > *:not(#music-access-gate-screen):not(script),
+body.music-access-locked > *:not(#music-access-gate-screen):not(script) {
+  display: none !important;
+  visibility: hidden !important;
+}
+
 body.music-access-locked {
   overflow: hidden;
+  background: var(--m-bg, #090c12);
 }
 
 .m-access-gate-card {
